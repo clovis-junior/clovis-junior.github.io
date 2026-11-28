@@ -32,31 +32,24 @@
         /* ================================================
            PLAYER
         ================================================ */
-
         #player-container {
             position: relative;
-
             width: 100%;
             height: 100%;
-
             overflow: hidden;
-
             background: #000;
         }
 
         #player {
             display: block;
-
             width: 100%;
             height: 100%;
         }
 
         #player iframe {
             display: block;
-
             width: 100%;
             height: 100%;
-
             border: 0;
         }
     </style>
@@ -67,211 +60,276 @@
         <div id="player"></div>
     </div>
     <script type="text/javascript">
-        const CONFIG = (() => {
-            const params = new URLSearchParams(window.location.search);
-            const getBool = (key, fallback) => {
-                const value = params.get(key);
-                if (value === null) return fallback;
-                return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
-            };
-                    
-            const getNumber = (key, fallback, min, max) => {
-                const value = Number(params.get(key));
-                return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
-            };
-                    
-            return {
-                playlistId: params.get('playlist_id') || '',
-                videoId: params.get('video_id') || '',
-                captions: getBool('captions', false),
-                captionLang: params.get('caption_lang') || 'pt',
-                shuffle: getBool('shuffle', true),
-                loop: getBool('loop', true),
-                mute: getBool('mute', false),
-                volume: getNumber('volume', 100, 0, 100),
-                debug: getBool('debug', false)
-            };
-        })();
-                
-        let player = null;
-        let playerReady = false;
-        let apiReady = false;
-        let captionDisableTimers = [];
-                
-        function debugLog(...args) {
-            if (CONFIG.debug) console.log('[Rerun Overlay]', ...args);
+       
+const CONFIG = (() => {
+    const params = new URLSearchParams(window.location.search);
+    const getBool = (key, fallback) => {
+        const value = params.get(key);
+        return value === null ? fallback : ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+    };
+    const getNumber = (key, fallback, min, max) => {
+        const value = Number(params.get(key));
+        return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+    };
+
+    return {
+        playlistId: params.get('playlist_id') || '',
+        videoId: params.get('video_id') || '',
+        captions: getBool('captions', false),
+        captionLang: params.get('caption_lang') || 'pt',
+        shuffle: getBool('shuffle', true),
+        loop: getBool('loop', true),
+        mute: getBool('mute', false),
+        volume: getNumber('volume', 100, 0, 100),
+        debug: getBool('debug', false)
+    };
+})();
+
+let player = null;
+let playerReady = false;
+let apiReady = false;
+let captionDisableTimers = [];
+let captionModuleReady = false;
+
+const PLAYER_STATES = {
+    UNSTARTED: -1,
+    ENDED: 0,
+    PLAYING: 1,
+    PAUSED: 2,
+    BUFFERING: 3,
+    CUED: 5
+};
+
+const STATE_NAMES = {
+    [-1]: 'UNSTARTED',
+    [0]: 'ENDED',
+    [1]: 'PLAYING',
+    [2]: 'PAUSED',
+    [3]: 'BUFFERING',
+    [5]: 'CUED'
+};
+
+function debugLog(...args) {
+    if (CONFIG.debug) console.log('[Rerun Overlay]', ...args);
+}
+
+function clearCaptionTimers() {
+    captionDisableTimers.forEach(timer => clearTimeout(timer));
+    captionDisableTimers = [];
+}
+
+function disableCaptions() {
+    if (CONFIG.captions || !player || !playerReady || !captionModuleReady) return;
+
+    try {
+        const currentTrack = player.getOption('captions', 'track');
+        debugLog('Faixa de legenda ativa:', currentTrack);
+
+        player.setOption('captions', 'track', {});
+        debugLog('Solicitação para desativar legendas enviada.');
+    } catch (error) {
+        debugLog('Erro ao desativar legendas:', error);
+    }
+}
+
+function scheduleCaptionDisable() {
+    if (CONFIG.captions || !playerReady || !captionModuleReady) return;
+
+    clearCaptionTimers();
+
+    [0, 250, 750, 1500].forEach(delay => {
+        captionDisableTimers.push(setTimeout(() => {
+            disableCaptions();
+        }, delay));
+    });
+}
+
+function loadYouTubeAPI() {
+    if (window.YT && window.YT.Player) {
+        apiReady = true;
+        createPlayer();
+        return;
+    }
+
+    if (document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) return;
+
+    debugLog('Carregando YouTube IFrame API.');
+
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.onerror = () => debugLog('Falha ao carregar YouTube IFrame API.');
+
+    document.head.appendChild(script);
+}
+
+window.onYouTubeIframeAPIReady = function() {
+    apiReady = true;
+    debugLog('YouTube IFrame API carregada.');
+    createPlayer();
+};
+
+function createPlayer() {
+    if (!apiReady || player) return;
+
+    if (!CONFIG.playlistId && !CONFIG.videoId) {
+        console.error('[Rerun Overlay] Informe playlist_id ou video_id na URL.');
+        return;
+    }
+
+    debugLog('Inicializando player.', {
+        playlist: Boolean(CONFIG.playlistId),
+        video: Boolean(CONFIG.videoId),
+        captions: CONFIG.captions,
+        shuffle: CONFIG.shuffle,
+        loop: CONFIG.loop,
+        mute: CONFIG.mute,
+        volume: CONFIG.volume
+    });
+
+    const playerVars = {
+        autoplay: 1,
+        mute: CONFIG.mute ? 1 : 0,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        iv_load_policy: 3,
+        rel: 0,
+        playsinline: 1,
+        cc_load_policy: CONFIG.captions ? 1 : 0,
+        cc_lang_pref: CONFIG.captionLang,
+        origin: window.location.origin
+    };
+
+    if (CONFIG.playlistId) {
+        playerVars.listType = 'playlist';
+        playerVars.list = CONFIG.playlistId;
+        playerVars.loop = CONFIG.loop ? 1 : 0;
+    }
+
+    player = new YT.Player('player', {
+        width: '100%',
+        height: '100%',
+        videoId: CONFIG.videoId || undefined,
+        playerVars,
+        events: {
+            onReady: onPlayerReady,
+            onStateChange: onPlayerStateChange,
+            onError: onPlayerError,
+            onAutoplayBlocked: onAutoplayBlocked,
+            onApiChange: onPlayerApiChange,
+            onPlaybackQualityChange: onPlaybackQualityChange
         }
-                
-        function disableCaptions() {
-            if (CONFIG.captions || !player || !playerReady) return;
+    });
+}
+
+function onPlayerReady(event) {
+    playerReady = true;
+    debugLog('Player pronto.');
+
+    event.target.setVolume(CONFIG.volume);
+
+    if (CONFIG.mute) {
+        event.target.mute();
+        debugLog('Áudio desativado pela configuração.');
+    } else {
+        event.target.unMute();
+        debugLog('Áudio habilitado pela configuração.');
+    }
+
+    if (CONFIG.playlistId) {
+        if (CONFIG.shuffle) {
+            event.target.setShuffle(true);
+            debugLog('Embaralhamento ativado.');
+        }
+
+        event.target.setLoop(CONFIG.loop);
+        debugLog(CONFIG.loop ? 'Loop ativado.' : 'Loop desativado.');
+    }
+
+    scheduleCaptionDisable();
+}
+
+function onPlayerStateChange(event) {
+    const state = event.data;
+    debugLog('Estado:', STATE_NAMES[state] || state);
+
+    if (!CONFIG.captions && [PLAYER_STATES.PLAYING, PLAYER_STATES.BUFFERING, PLAYER_STATES.CUED].includes(state)) {
+        scheduleCaptionDisable();
+    }
+
+    if (state === PLAYER_STATES.ENDED && !CONFIG.playlistId && CONFIG.loop) {
+        event.target.seekTo(0);
+        event.target.playVideo();
+        debugLog('Reiniciando vídeo.');
+    }
+}
+
+function onPlayerError(event) {
+    debugLog('Erro do YouTube:', event.data);
+
+    if (!CONFIG.playlistId || !player) return;
+
+    setTimeout(() => {
+        try {
+            player.nextVideo();
+            debugLog('Tentando avançar para o próximo vídeo.');
+        } catch (error) {
+            debugLog('Falha ao avançar vídeo:', error);
+        }
+    }, 1000);
+}
+
+function onAutoplayBlocked() {
+    debugLog('Reprodução automática bloqueada pelo navegador.');
+}
+
+function onPlayerApiChange() {
+    debugLog('Módulos da API atualizados.');
+
+    if (!player || CONFIG.captions) return;
+
+    try {
+        const options = player.getOptions('captions');
+
+        captionModuleReady = options.includes('track');
+
+        debugLog('Módulo de legendas disponível:', options);
+
+        if (!captionModuleReady) {
+            debugLog('Opção track indisponível no módulo de legendas.');
+            return;
+        }
+
+        const currentTrack = player.getOption('captions', 'track');
+        const trackList = player.getOption('captions', 'tracklist');
+
+        debugLog('Faixa de legenda ativa antes:', currentTrack);
+        debugLog('Faixas disponíveis:', trackList);
+
+        scheduleCaptionDisable();
+
+        setTimeout(() => {
+            if (!player || !captionModuleReady) return;
+
             try {
-                player.setOption('captions', 'track', {});
-                debugLog('Tentativa de desativar legendas executada.');
+                const updatedTrack = player.getOption('captions', 'track');
+                debugLog('Faixa de legenda após tentativa:', updatedTrack);
             } catch (error) {
-                debugLog('Não foi possível desativar legendas:', error);
+                debugLog('Erro ao consultar faixa após tentativa:', error);
             }
-            try {
-                player.setOption('cc', 'track', {});
-            } catch (_) {}
-        }
-                
-        function scheduleCaptionDisable() {
-            if (CONFIG.captions || !player || !playerReady) return;
-            captionDisableTimers.forEach(timer => clearTimeout(timer));
-            captionDisableTimers = [0, 250, 750, 1500].map(delay => setTimeout(disableCaptions, delay));
-        }
-                
-        function loadYouTubeAPI() {
-            if (window.YT && window.YT.Player) {
-                apiReady = true;
-                createPlayer();
-                return;
-            }
-            if (document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) return;
-            const script = document.createElement('script');
-            script.src = 'https://www.youtube.com/iframe_api';
-            document.head.appendChild(script);
-        }
-                
-        window.onYouTubeIframeAPIReady = function() {
-            apiReady = true;
-            createPlayer();
-        };
-                
-        function createPlayer() {
-            if (!apiReady || player) return;
-            if (!CONFIG.playlistId && !CONFIG.videoId) {
-                console.error('[Rerun Overlay] Informe playlist_id ou video_id na URL.');
-                return;
-            }
-            
-            const playerVars = {
-                autoplay: 1,
-                controls: 0,
-                disablekb: 1,
-                fs: 0,
-                iv_load_policy: 3,
-                rel: 0,
-                playsinline: 1,
-                cc_load_policy: CONFIG.captions ? 1 : 0,
-                cc_lang_pref: CONFIG.captionLang,
-                origin: window.location.origin
-            };
-            
-            if (CONFIG.playlistId) {
-                playerVars.listType = 'playlist';
-                playerVars.list = CONFIG.playlistId;
-                playerVars.loop = CONFIG.loop ? 1 : 0;
-            }
-            
-            player = new YT.Player('player', {
-                width: '100%',
-                height: '100%',
-                videoId: CONFIG.videoId || undefined,
-                playerVars,
-                events: {
-                    onReady: onPlayerReady,
-                    onStateChange: onPlayerStateChange,
-                    onError: onPlayerError,
-                    onAutoplayBlocked: onAutoplayBlocked,
-                    onApiChange: onPlayerApiChange,
-                    onPlaybackQualityChange: onPlaybackQualityChange
-                }
-            });
-        }
-                
-        function onPlayerReady(event) {
-            playerReady = true;
-            
-            debugLog('Player pronto.');
-            
-            event.target.setVolume(CONFIG.volume);
-            if (CONFIG.mute) {
-                event.target.mute();
-            } else {
-                event.target.mute();
-                event.target.playVideo();
-                setTimeout(() => {
-                    if (!player) return;
-                    event.target.setVolume(CONFIG.volume);
-                    event.target.unMute();
-                }, 500);
-            }
-            if (CONFIG.playlistId) {
-                if (CONFIG.shuffle) event.target.setShuffle(true);
-                event.target.setLoop(CONFIG.loop);
-            }
-            scheduleCaptionDisable();
-        }
-                
-        function onPlayerStateChange(event) {
-            const states = YT.PlayerState;
-            const stateNames = {
-                [-1]: 'UNSTARTED',
-                [0]: 'ENDED',
-                [1]: 'PLAYING',
-                [2]: 'PAUSED',
-                [3]: 'BUFFERING',
-                [5]: 'CUED'
-            };
-            debugLog('Estado:', stateNames[event.data] || event.data);
-            if (!CONFIG.captions && [states.PLAYING, states.BUFFERING, states.CUED].includes(event.data)) {
-                scheduleCaptionDisable();
-            }
-            if (event.data === states.ENDED && !CONFIG.playlistId && CONFIG.loop) {
-                event.target.seekTo(0);
-                event.target.playVideo();
-            }
-        }
-                
-        function onPlayerError(event) {
-            debugLog('Erro do YouTube:', event.data);
-            if (CONFIG.playlistId && player) {
-                setTimeout(() => {
-                    try {
-                        player.nextVideo();
-                    } catch (error) {
-                        debugLog('Falha ao avançar vídeo:', error);
-                    }
-                }, 1000);
-            }
-        }
-                
-        function onAutoplayBlocked() {
-            debugLog('Reprodução automática bloqueada pelo navegador.');
-        }
-                
-        function onPlayerApiChange() {
-            debugLog('Módulos da API atualizados.');
-            
-            if (!player || CONFIG.captions) return;
-            
-            try {
-                const options = player.getOptions('captions');
-                const currentTrack = player.getOption('captions', 'track');
-                const trackList = player.getOption('captions', 'tracklist');
-                debugLog('Opções disponíveis:', options);
-                debugLog('Faixa de legenda ativa antes:', currentTrack);
-                debugLog('Faixas disponíveis:', trackList);
-                player.setOption('captions', 'track', {});
-                debugLog('Solicitação para limpar a faixa enviada.');
-                setTimeout(() => {
-                    try {
-                        debugLog('Faixa de legenda após tentativa:', player.getOption('captions', 'track'));
-                    } catch (error) {
-                        debugLog('Erro ao consultar faixa após tentativa:', error);
-                    }
-                }, 500);
-            } catch (error) {
-                debugLog('Erro ao consultar ou desativar legendas:', error);
-            }
-        }
-                
-        function onPlaybackQualityChange(event) {
-            debugLog('Qualidade de reprodução:', event.data);
-        }
-                
-        loadYouTubeAPI()
+        }, 2000);
+    } catch (error) {
+        debugLog('Erro ao consultar módulo de legendas:', error);
+    }
+}
+
+function onPlaybackQualityChange(event) {
+    debugLog('Qualidade de reprodução selecionada pelo YouTube:', event.data);
+}
+
+loadYouTubeAPI();
+
     </script>
 </body>
 </html>
