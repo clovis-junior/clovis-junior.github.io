@@ -471,63 +471,86 @@
         // ================================================
 
         function initializePlayer() {
-
+        
             if (STATE.player) return;
-
-
+        
+        
             log('Inicializando player.', {
-
+        
                 playlistId: CONFIG.playlistId || null,
-
+        
                 videoId: CONFIG.videoId || null,
-
+        
                 captions: CONFIG.captions,
-
+        
                 captionLang: CONFIG.captionLang,
-
+        
                 shuffle: CONFIG.shuffle,
-
+        
                 loop: CONFIG.loop,
-
+        
                 mute: CONFIG.mute,
-
+        
                 volume: CONFIG.volume
-
+        
             });
-
-
+        
+        
+            // --------------------------------------------
+            // PLAYER OPTIONS
+            // --------------------------------------------
+        
+            const playerOptions = {
+        
+                width: '100%',
+        
+                height: '100%',
+        
+                playerVars: getPlayerVars(),
+        
+                events: {
+        
+                    onReady: onPlayerReady,
+        
+                    onStateChange: onPlayerStateChange,
+        
+                    onError: onPlayerError,
+        
+                    onApiChange: onPlayerApiChange,
+        
+                    onAutoplayBlocked: onAutoplayBlocked,
+        
+                    onPlaybackQualityChange:
+                        onPlaybackQualityChange
+        
+                }
+        
+            };
+        
+        
+            // --------------------------------------------
+            // VIDEO ID
+            // --------------------------------------------
+        
+            // Only include videoId when a valid ID exists.
+            // Playlist-only playback uses listType and list.
+        
+            if (CONFIG.videoId) {
+        
+                playerOptions.videoId = CONFIG.videoId;
+        
+            }
+        
+        
+            // --------------------------------------------
+            // CREATE PLAYER
+            // --------------------------------------------
+        
             STATE.player = new YT.Player(
                 'player',
-                {
-
-                    width: '100%',
-
-                    height: '100%',
-
-                    videoId: CONFIG.videoId || undefined,
-
-                    playerVars: getPlayerVars(),
-
-                    events: {
-
-                        onReady: onPlayerReady,
-
-                        onStateChange: onPlayerStateChange,
-
-                        onError: onPlayerError,
-
-                        onApiChange: onPlayerApiChange,
-
-                        onAutoplayBlocked: onAutoplayBlocked,
-
-                        onPlaybackQualityChange:
-                            onPlaybackQualityChange
-
-                    }
-
-                }
+                playerOptions
             );
-
+        
         }
 
 
