@@ -243,12 +243,27 @@
                 
         function onPlayerApiChange() {
             debugLog('Módulos da API atualizados.');
-            if (!CONFIG.captions && player) scheduleCaptionDisable();
+            
+            if (!player || CONFIG.captions) return;
+            
             try {
                 const options = player.getOptions('captions');
-                debugLog('Opções de legendas disponíveis:', options);
+                const currentTrack = player.getOption('captions', 'track');
+                const trackList = player.getOption('captions', 'tracklist');
+                debugLog('Opções disponíveis:', options);
+                debugLog('Faixa de legenda ativa antes:', currentTrack);
+                debugLog('Faixas disponíveis:', trackList);
+                player.setOption('captions', 'track', {});
+                debugLog('Solicitação para limpar a faixa enviada.');
+                setTimeout(() => {
+                    try {
+                        debugLog('Faixa de legenda após tentativa:', player.getOption('captions', 'track'));
+                    } catch (error) {
+                        debugLog('Erro ao consultar faixa após tentativa:', error);
+                    }
+                }, 500);
             } catch (error) {
-                debugLog('Módulo de legendas ainda indisponível:', error);
+                debugLog('Erro ao consultar ou desativar legendas:', error);
             }
         }
                 
