@@ -1,157 +1,224 @@
 <!DOCTYPE html>
-<html lang="pt-br">
-
+<html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Socials Overlay - Social Stream Ninja</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap"
-        type="text/css">
-
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"
-        type="text/css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap" type="text/css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" type="text/css">
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <style type="text/css">
         @charset 'UTF-8';
-
+        
+        /* =========================================================
+           RESET
+        ========================================================= */
         *,
-        *:after,
-        *:before {
+        *::before,
+        *::after {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            box-sizing: border-box;
         }
-
+        
         * {
-            outline: 0;
             border: none;
+            outline: 0;
             font-family: inherit;
             font-size: 100%;
             background: transparent;
             vertical-align: baseline;
         }
-
+        
+        /* =========================================================
+           VARIÁVEIS
+        ========================================================= */
         :root {
+            /* Dimensões */
             --base-width: 48rem;
             --brand-size: 5rem;
-
+        
+            /* Tipografia */
             --social-letter-spacing: 4px;
-            --social-font-family: 'Noto Sans';
+            --social-font-family: 'Noto Sans', sans-serif;
             --social-font-weight: 700;
             --social-font-size: 4rem;
             --social-text-color: #cbd5e1;
-
+        
+            /* Cores das plataformas */
             --brand-discord: #5865f2;
             --brand-facebook: #005fed;
+            --brand-instagram: #e4405f;
             --brand-kick: #00e701;
-            --brand-tiktok: #2af0ea;
-            --brand-x: #000000;
-            --brand-twitch: #6441a5;
             --brand-rumble: #85c742;
+            --brand-tiktok: #2af0ea;
+            --brand-twitch: #6441a5;
+            --brand-x: #000000;
             --brand-youtube: #f80231;
             --brand-youtubeshorts: #f80231;
-            --brand-instagram: #e4405f;
         }
-
+        
+        /* =========================================================
+           DOCUMENTO
+        ========================================================= */
+        html, body {
+            width: 100%;
+            height: 100%;
+        }
+        
         body {
             overflow: hidden;
             text-rendering: optimizeLegibility;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
         }
-
+        
+        /* =========================================================
+           CONTAINER PRINCIPAL
+        ========================================================= */
         #social-container {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: center;
+            gap: 2rem;
+        
             width: 100vw;
             height: 100vh;
-            display: flex;
-            flex-wrap: nowrap;
-            flex-direction: row;
-            justify-content: center;
-            align-items: center;
-            gap: 2rem;
         }
-
+        
+        /* =========================================================
+           LISTA DE REDES
+        ========================================================= */
         .social-list {
-            width: var(--base-width);
-            flex: 0 0 var(--base-width);
             display: flex;
-            flex-wrap: nowrap;
             flex-direction: column;
-            justify-content: center;
+            flex-wrap: nowrap;
             align-items: center;
+            justify-content: center;
+            flex: 0 0 var(--base-width);
+            width: var(--base-width);
             padding: 1rem 2rem;
             overflow: hidden;
         }
-
+        
+        /* =========================================================
+           ELEMENTO SOCIAL
+        ========================================================= */
         .social {
             display: flex;
-            flex-wrap: nowrap;
             flex-direction: row;
+            flex-wrap: nowrap;
             align-items: center;
+            justify-content: flex-start;
             gap: 2rem;
+        
+            width: 100%;
         }
-
-        .social>.social-icon {
-            width: var(--brand-size);
-            height: var(--brand-size);
+        
+        /* =========================================================
+           ÍCONES
+        ========================================================= */
+        .social > .social-icon {
             display: block;
+            flex: 0 0 var(--brand-size);
+        
+            width: var(--brand-size);
+            min-width: 0;
+            max-width: var(--brand-size);
+        
+            height: var(--brand-size);
+            min-height: 0;
+            max-height: var(--brand-size);
+        
+            overflow: hidden;
             color: var(--social-text-color);
+        
+            fill: currentColor;
+            stroke: none;
+        
+            vertical-align: middle;
         }
-
-        .social.social-discord>.social-icon {
+        
+        /* Mantém os símbolos dentro dos limites do SVG. */
+        .social > .social-icon use {
+            width: 100%;
+            height: 100%;
+            fill: currentColor;
+        }
+        
+        /* =========================================================
+           CORES DOS ÍCONES
+        ========================================================= */
+        .social.social-discord > .social-icon {
             color: var(--brand-discord);
         }
-
-        .social.social-facebook>.social-icon {
+        
+        .social.social-facebook > .social-icon {
             color: var(--brand-facebook);
         }
-
-        .social.social-kick>.social-icon {
-            color: var(--brand-kick);
-        }
-
-        .social.social-tiktok>.social-icon {
-            color: var(--brand-tiktok);
-        }
-
-        .social.social-x>.social-icon {
-            color: var(--brand-x);
-        }
-
-        .social.social-twitch>.social-icon {
-            color: var(--brand-twitch);
-        }
-
-        .social.social-rumble>.social-icon {
-            color: var(--brand-rumble);
-        }
-
-        .social.social-youtube>.social-icon {
-            color: var(--brand-youtube);
-        }
-
-        .social.social-youtube-shorts>.social-icon {
-            color: var(--brand-youtubeshorts);
-        }
-
-        .social.social-instagram>.social-icon {
+        
+        .social.social-instagram > .social-icon {
             color: var(--brand-instagram);
         }
-
-        .social>.social-handle {
+        
+        .social.social-kick > .social-icon {
+            color: var(--brand-kick);
+        }
+        
+        .social.social-rumble > .social-icon {
+            color: var(--brand-rumble);
+        }
+        
+        .social.social-tiktok > .social-icon {
+            color: var(--brand-tiktok);
+        }
+        
+        .social.social-twitch > .social-icon {
+            color: var(--brand-twitch);
+        }
+        
+        .social.social-x > .social-icon {
+            color: var(--brand-x);
+        }
+        
+        .social.social-youtube > .social-icon {
+            color: var(--brand-youtube);
+        }
+        
+        .social.social-youtube-shorts > .social-icon {
+            color: var(--brand-youtubeshorts);
+        }
+        
+        /* =========================================================
+           IDENTIFICADOR DA REDE
+        ========================================================= */
+        .social > .social-handle {
+            display: block;
+            min-width: 0;
+        
             letter-spacing: var(--social-letter-spacing);
             font-family: var(--social-font-family);
             font-weight: var(--social-font-weight);
             font-size: var(--social-font-size);
+        
             color: var(--social-text-color);
+            white-space: nowrap;
         }
-
+        
+        /* =========================================================
+           ARROBA DO IDENTIFICADOR
+        ========================================================= */
         .social > .social-handle .at {
+            display: inline;
             margin-right: 4px;
-            font-weight: 300;
             font-size: 80%;
+            font-weight: 300;
+            font-style: normal;
             opacity: 0.4;
         }
     </style>
