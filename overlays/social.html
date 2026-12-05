@@ -228,7 +228,7 @@
             <div class="social-list"></div>
         </div>
     </template>
-    <script type="text/javascript" defer>
+    <script>
         (() => {
             "use strict";
         
@@ -305,7 +305,6 @@
                     return "";
                 }
         
-                // Não limita a biblioteca a uma lista de animações.
                 return ANIMATION_PREFIX + name;
             }
         
@@ -349,6 +348,10 @@
                 network = String(network || "").trim().toLowerCase();
         
                 return NETWORK_ALIASES[network] || network;
+            }
+        
+            function normalizeHandle(handle) {
+                return String(handle || "").trim().toLowerCase();
             }
         
             function parseSocials(value) {
@@ -554,7 +557,7 @@
                     handle.textContent = social.handle;
                 }
         
-                // Mantém as classes personalizadas do template.
+                // Atualiza as classes personalizadas do template.
                 if (previousNetworkClass) {
                     socialElement.classList.remove(previousNetworkClass);
                 }
@@ -564,9 +567,36 @@
                 socialElement.classList.add(previousNetworkClass);
         
                 socialElement.replaceChildren(icon, handle);
+            }
         
-                // Nenhum estilo inline é aplicado.
-                // Toda a aparência fica sob controle do CSS.
+            // =========================================================
+            // ATUALIZAÇÃO INDIVIDUAL DO ÍCONE
+            // =========================================================
+        
+            function updateSocialIcon(social) {
+                const icon = socialElement.querySelector(".social-icon");
+                const use = icon?.querySelector("use");
+        
+                if (!icon || !use) {
+                    return null;
+                }
+        
+                // Atualiza o símbolo sem recriar o SVG.
+                use.setAttribute(
+                    "href",
+                    `${ICONS_URL}#${social.network}`
+                );
+        
+                // Atualiza a classe responsável pela cor do ícone.
+                if (previousNetworkClass) {
+                    socialElement.classList.remove(previousNetworkClass);
+                }
+        
+                previousNetworkClass = `social-${social.network}`;
+        
+                socialElement.classList.add(previousNetworkClass);
+        
+                return icon;
             }
         
             // =========================================================
@@ -574,19 +604,25 @@
             // =========================================================
         
             function getAnimationDuration(element) {
+                if (!element) return 0;
+        
                 const style = getComputedStyle(element);
         
-                if (style.animationName === "none") return 0;
+                if (style.animationName === "none") {
+                    return 0;
+                }
         
                 function parseTimes(value) {
                     return value.split(",").map(item => {
                         item = item.trim();
         
-                        if (item.endsWith("ms")) {
-                            return parseFloat(item);
+                        const time = parseFloat(item);
+        
+                        if (!Number.isFinite(time)) {
+                            return 0;
                         }
         
-                        return parseFloat(item) * 1000;
+                        return item.endsWith("ms") ? time : time * 1000;
                     });
                 }
         
@@ -605,7 +641,7 @@
         
             function playAnimation(element, animation) {
                 return new Promise(resolve => {
-                    if (!animation) {
+                    if (!element || !animation) {
                         resolve();
                         return;
                     }
@@ -619,6 +655,7 @@
                         classes.push(config.animationSpeed);
                     }
         
+                    // Remove as classes anteriores.
                     element.classList.remove(...classes);
         
                     // Reinicia a animação sem alterar o CSS.
@@ -664,73 +701,95 @@
                     showSocial(nextIndex);
                 }, getSocialDuration(currentSocial));
             }
-
-            function updateSocialIcon(social) {
-                const icon = socialElement.querySelector(".social-icon");
-                const use = icon?.querySelector("use");
-            
-                if (!icon || !use) return icon;
-            
-                use.setAttribute("href", `${ICONS_URL}#${social.network}`);
-            
-                if (previousNetworkClass) {
-                    socialElement.classList.remove(previousNetworkClass);
-                }
-            
-                previousNetworkClass = `social-${social.network}`;
-            
-                socialElement.classList.add(previousNetworkClass);
-            
-                return icon;
-            }
-            
+        
+            // =========================================================
+            // EXIBIÇÃO DA PRÓXIMA REDE
+            // =========================================================
+        
             async function showSocial(index) {
                 if (isTransitioning) return;
-            
+        
                 isTransitioning = true;
-            
+        
                 clearTimeout(cycleTimer);
-            
+        
                 const previousSocial = socials[currentIndex];
                 const nextSocial = socials[index];
-            
+        
+                // Compara os identificadores ignorando maiúsculas/minúsculas.
                 const sameHandle = previousSocial &&
-                    previousSocial.handle.toLowerCase() ===
-                    nextSocial.handle.toLowerCase();
-            
-                currentIndex = index;
-            
-                if (sameHandle) {
-                    // Anima somente o ícone na saída.
-                    const icon = socialElement.querySelector(".social-icon");
-            
-                    await playAnimation(icon, config.animationOut);
-            
-                    // Troca somente o ícone.
-                    updateSocialIcon(nextSocial);
-            
-                    // Anima somente o ícone na entrada.
-                    await playAnimation(icon, config.animationIn);
-                } else {
-                    // Animação padrão: elemento inteiro.
-                    await playAnimation(
-                        socialElement,
-                        config.animationOut
+                    normalizeHandle(previousSocial.handle) ===
+                    normalizeHandle(nextSocial.handle);
+        
+                try {
+                    // -------------------------------------------------
+                    // MESMO IDENTIFICADOR: ANIMA SOMENTE O ÍCONE
+                    // -------------------------------------------------
+        
+                    const icon = sameHandle
+                        ? socialElement.querySelector(".social-icon")
+                        : null;
+        
+                    if (sameHandle && icon) {
+                        // Saída somente do ícone.
+                        await playAnimation(
+                            icon,
+                            config.animationOut
+                        );
+        
+                        // Troca somente o símbolo e a cor.
+                        updateSocialIcon(nextSocial);
+        
+                        // Entrada somente do ícone.
+                        await playAnimation(
+                            icon,
+                            config.animationIn
+                        );
+        
+                    } else {
+                        // -------------------------------------------------
+                        // IDENTIFICADOR DIFERENTE: ANIMA O ELEMENTO INTEIRO
+                        // -------------------------------------------------
+        
+                        // Saída do ícone e do identificador.
+                        await playAnimation(
+                            socialElement,
+                            config.animationOut
+                        );
+        
+                        // Atualiza o conteúdo completo.
+                        renderSocial(nextSocial);
+        
+                        // Entrada do ícone e do identificador.
+                        await playAnimation(
+                            socialElement,
+                            config.animationIn
+                        );
+                    }
+        
+                    currentIndex = index;
+        
+                    socialElement.dataset.network = nextSocial.network;
+        
+                } catch (error) {
+                    console.error(
+                        "[Social Overlay] Erro durante a transição:",
+                        error
                     );
-            
+        
+                    // Recupera a renderização caso ocorra algum erro.
                     renderSocial(nextSocial);
-            
-                    await playAnimation(
-                        socialElement,
-                        config.animationIn
-                    );
+        
+                    currentIndex = index;
+        
+                    socialElement.dataset.network = nextSocial.network;
+        
+                } finally {
+                    // Nunca deixa o sistema bloqueado.
+                    isTransitioning = false;
+        
+                    scheduleNext();
                 }
-            
-                socialElement.dataset.network = nextSocial.network;
-            
-                isTransitioning = false;
-            
-                scheduleNext();
             }
         
             // =========================================================
