@@ -1,90 +1,117 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Views Overlay - Social Stream Ninja</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap" type="text/css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" type="text/css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
-    <style type="text/css">
-        @charset 'UTF-8';
-        
+
+    <style>
+        /* ================================================================
+           RESET
+        ================================================================ */
+
         *,
         *::before,
         *::after {
+            box-sizing: border-box;
             margin: 0;
             padding: 0;
-            box-sizing: border-box;
         }
 
         * {
             outline: 0;
-            border: none;
+            border: 0;
             font-family: inherit;
-            font-size: 100%;
-            background: transparent;
-            vertical-align: baseline;
         }
 
+        /* ================================================================
+           CONFIGURATION
+        ================================================================ */
+
         :root {
-            --font-family: 'Noto Sans';
+            --font-family: 'Noto Sans', sans-serif;
             --font-weight: 900;
             --font-color: #e8f2fa;
-            --size: 56px;
+
+            --size: clamp(32px, 5vw, 56px);
+            --icon-gap: 16px;
+            --platform-gap: 32px;
 
             --brand-discord: #5865f2;
             --brand-facebook: #005fed;
+            --brand-instagram: #e4405f;
             --brand-kick: #00e701;
-            --brand-tiktok: #2af0ea;
-            --brand-x: #000000;
-            --brand-twitch: #6441a5;
             --brand-rumble: #85c742;
+            --brand-tiktok: #2af0ea;
+            --brand-twitch: #6441a5;
+            --brand-x: #000000;
             --brand-youtube: #f80231;
             --brand-youtubeshorts: #f80231;
-            --brand-instagram: #e4405f;
+        }
+
+        /* ================================================================
+           PAGE
+        ================================================================ */
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
         }
 
         body {
-            overflow: hidden;
             text-rendering: optimizeLegibility;
         }
+
+        /* ================================================================
+           PLATFORM CONTAINER
+        ================================================================ */
 
         #platform_container {
             width: 100vw;
             height: 100vh;
             display: flex;
-            flex-wrap: nowrap;
+            flex-wrap: wrap;
             flex-direction: row;
             justify-content: center;
+            align-content: center;
             align-items: center;
-            gap: 2rem;
-            transition: filter 180ms ease;
+            gap: var(--platform-gap);
+            overflow: hidden;
+            padding: 8px;
+            user-select: none;
             -webkit-mask-image: linear-gradient(180deg, white 20%, white 80%, transparent 100%);
             mask-image: linear-gradient(180deg, white 20%, white 80%, transparent 100%);
         }
 
+        /* ================================================================
+           PLATFORM
+        ================================================================ */
+
         .platform {
-            flex: 1 0;
+            flex: 0 1 auto;
             display: flex;
             flex-wrap: nowrap;
             flex-direction: row;
             justify-content: center;
             align-items: center;
-            gap: 2rem;
-            overflow: hidden;
-            user-select: none;
-            animation-name: fadeIn;
-            animation-duration: 360ms;
-            animation-timing-function: linear;
-            animation-fill-mode: backwards;
+            gap: var(--icon-gap);
+            min-width: 0;
+            animation: fadeIn 360ms linear backwards;
         }
 
-        /* Ícones do sprite centralizado. */
+        /* ================================================================
+           ICONS
+        ================================================================ */
+
         .icon {
             width: var(--size);
             height: var(--size);
@@ -92,6 +119,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            overflow: hidden;
             color: var(--font-color);
         }
 
@@ -103,62 +131,101 @@
             display: block;
             width: 100%;
             height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            overflow: hidden;
             fill: currentColor;
         }
 
-        /* Cores individuais das plataformas. */
+        .icon svg use {
+            width: 100%;
+            height: 100%;
+            fill: currentColor;
+        }
+
+        /* ================================================================
+           PLATFORM COLORS
+        ================================================================ */
+
         .icon.discord {
             color: var(--brand-discord);
         }
-        
+
         .icon.facebook {
             color: var(--brand-facebook);
         }
-        
+
         .icon.instagram {
             color: var(--brand-instagram);
         }
-        
+
         .icon.kick {
             color: var(--brand-kick);
         }
-        
+
         .icon.rumble {
             color: var(--brand-rumble);
         }
-        
+
         .icon.tiktok {
             color: var(--brand-tiktok);
         }
-        
+
         .icon.twitch {
             color: var(--brand-twitch);
         }
-        
+
         .icon.x {
             color: var(--brand-x);
         }
-        
+
         .icon.youtube {
             color: var(--brand-youtube);
         }
-        
+
         .icon.youtube-shorts {
             color: var(--brand-youtubeshorts);
         }
 
+        /* ================================================================
+           VIEWER COUNTER
+        ================================================================ */
+
         .views {
             display: inline-block;
             overflow: hidden;
+            white-space: nowrap;
             letter-spacing: 2px;
-            line-height: var(--size);
+            line-height: 1;
             font-family: var(--font-family);
             font-weight: var(--font-weight);
             font-size: calc(var(--size) * .85);
             color: var(--font-color);
             text-align: center;
             text-overflow: ellipsis;
-            transition: color 0.3s ease;
+            transition: color 300ms ease;
+        }
+
+        /* ================================================================
+           COUNTER UPDATE ANIMATION
+        ================================================================ */
+
+        .views.animate-pop {
+            animation: counter-pop 400ms ease;
+        }
+
+        @keyframes counter-pop {
+            0% {
+                transform: scale(1);
+            }
+
+            35% {
+                transform: scale(1.16);
+            }
+
+            100% {
+                transform: scale(1);
+            }
         }
     </style>
 </head>
@@ -172,24 +239,25 @@
             <span class="views"></span>
         </div>
     </template>
-    <script type="text/javsacript">
+
+    <script type="text/javascript">
         (() => {
             'use strict';
 
             /*
              * ================================================================
-             * SOCIAL STREAM NINJA - VIEWERS OVERLAY
+             * SOCIAL STREAM NINJA - VIEWS OVERLAY
              * ================================================================
              *
              * Responsabilidades:
              * 1. Conectar ao Social Stream Ninja.
-             * 2. Receber viewer_update / viewer_updates.
-             * 3. Detectar plataformas automaticamente.
-             * 4. Manter contagens por plataforma.
-             * 5. Renderizar total + plataformas.
-             * 6. Animar atualizações numéricas.
-             * 7. Reconectar WebSockets.
-             * 8. Fornecer logs em modo debug.
+             * 2. Receber atualizações de viewers.
+             * 3. Identificar e registrar plataformas.
+             * 4. Manter contagens individuais.
+             * 5. Calcular o total de viewers.
+             * 6. Renderizar e animar os contadores.
+             * 7. Reconectar WebSockets automaticamente.
+             * 8. Disponibilizar logs para debug.
              *
              * ================================================================
              */
@@ -202,11 +270,7 @@
             const template = document.getElementById('platform-template');
 
             if (!container || !template) {
-                console.error('[VIEWERS][ERROR] Elementos obrigatórios não encontrados.', {
-                    container: !!container,
-                    template: !!template
-                });
-
+                console.error('[VIEWS][ERROR] Elementos obrigatórios não encontrados.');
                 return;
             }
 
@@ -221,7 +285,7 @@
             // ================================================================
 
             const DEBUG = params.has('debug');
-            const LOG_PREFIX = '[VIEWERS]';
+            const LOG_PREFIX = '[VIEWS]';
 
             function log(...args) {
                 console.log(LOG_PREFIX, ...args);
@@ -278,6 +342,8 @@
                 'youtube-shorts'
             ]);
 
+            const ICON_VIEWBOX = '0 0 32 32';
+
             // ================================================================
             // STATE
             // ================================================================
@@ -294,12 +360,22 @@
             const elements = new Map();
 
             const counterAnimations = new WeakMap();
-
             const sockets = [];
 
             let iframe = null;
             let sequence = 0;
             let renderedOrder = '';
+
+            // ================================================================
+            // ANIMATION SETTINGS
+            // ================================================================
+
+            const ANIMATION_CONFIG = {
+                interval: 25,
+                factor: 0.25,
+                threshold: 2,
+                popDuration: 400
+            };
 
             // ================================================================
             // HELPERS
@@ -368,7 +444,7 @@
 
                 if (!normalized) return '';
 
-                // YouTube Shorts precisa ser identificado antes de YouTube.
+                // Shorts deve ser identificado antes do YouTube.
                 if (
                     normalized.includes('youtube shorts') ||
                     normalized.includes('youtube-shorts') ||
@@ -378,10 +454,7 @@
                     return 'youtube-shorts';
                 }
 
-                if (
-                    normalized.includes('youtube') ||
-                    normalized === 'yt'
-                ) {
+                if (normalized.includes('youtube') || normalized === 'yt') {
                     return 'youtube';
                 }
 
@@ -412,7 +485,6 @@
                 }
 
                 if (normalized.includes('discord')) return 'discord';
-
                 if (normalized.includes('rumble')) return 'rumble';
 
                 if (
@@ -459,7 +531,7 @@
                 }
 
                 log('Nova plataforma registrada:', normalized);
-                debug('Plataformas atuais:', [...registeredPlatforms]);
+                debug('Plataformas registradas:', [...registeredPlatforms]);
 
                 return true;
             }
@@ -477,13 +549,13 @@
                 }
 
                 raw.split(',')
-                    .map(platform => normalizePlatformName(platform))
+                    .map(normalizePlatformName)
                     .filter(Boolean)
-                    .forEach(platform => registerPlatform(platform, {
-                        configured: true
-                    }));
+                    .forEach(platform => {
+                        registerPlatform(platform, { configured: true });
+                    });
 
-                log('Plataformas definidas pela URL:', [...configuredPlatforms]);
+                log('Plataformas configuradas pela URL:', [...configuredPlatforms]);
             }
 
             // ================================================================
@@ -499,7 +571,6 @@
                     const platform = data.platform || data.type;
 
                     if (platform) registerPlatform(platform);
-
                     return;
                 }
 
@@ -524,7 +595,6 @@
                     existing.value = value;
                     existing.label = label;
                     existing.order = order;
-
                     return;
                 }
 
@@ -549,7 +619,6 @@
 
                 iconElement.replaceChildren();
 
-                // Plataformas desconhecidas e o total não possuem ícone.
                 if (!AVAILABLE_ICONS.has(platform)) {
                     iconElement.hidden = true;
                     return;
@@ -562,7 +631,8 @@
                     'svg'
                 );
 
-                svg.setAttribute('viewBox', '0 0 24 24');
+                svg.setAttribute('viewBox', ICON_VIEWBOX);
+                svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
                 svg.setAttribute('aria-hidden', 'true');
                 svg.setAttribute('focusable', 'false');
 
@@ -589,7 +659,7 @@
                 const views = fragment.querySelector('.views');
 
                 if (!base || !views) {
-                    error('Template inválido. .platform ou .views não encontrados.');
+                    error('Template inválido. Elementos obrigatórios ausentes.');
                     return null;
                 }
 
@@ -612,7 +682,7 @@
 
                 elements.set(entry.id, element);
 
-                debug('Elemento criado:', entry.id, entry.platform);
+                debug('Elemento criado:', entry.id);
 
                 return element;
             }
@@ -648,17 +718,6 @@
             }
 
             // ================================================================
-            // ANIMATION SETTINGS
-            // ================================================================
-
-            const ANIMATION_CONFIG = {
-                interval: 25,
-                factor: 0.25,
-                threshold: 2,
-                popDuration: 400
-            };
-
-            // ================================================================
             // NUMBER COUNTER ANIMATION
             // ================================================================
 
@@ -678,9 +737,7 @@
                 if (current === target) {
                     element.textContent = formatNumberShort(target);
                     element.dataset.displayValue = String(target);
-
                     counterAnimations.delete(element);
-
                     return;
                 }
 
@@ -695,7 +752,6 @@
 
                         clearInterval(timer);
                         counterAnimations.delete(element);
-
                         return;
                     }
 
@@ -705,7 +761,6 @@
 
                     element.dataset.displayValue = String(current);
                     element.textContent = formatNumberShort(current);
-
                 }, ANIMATION_CONFIG.interval);
 
                 counterAnimations.set(element, timer);
@@ -728,6 +783,7 @@
 
                 element._animationTimer = setTimeout(() => {
                     element.classList.remove('animate-pop');
+                    element._animationTimer = null;
                 }, ANIMATION_CONFIG.popDuration);
             }
 
@@ -738,7 +794,6 @@
             function render() {
                 const orderedEntries = [...entries.values()].sort((a, b) => {
                     if (a.order !== b.order) return a.order - b.order;
-
                     return a.sequence - b.sequence;
                 });
 
@@ -799,10 +854,12 @@
                 if (!CONFIG.hideTotal) {
                     const totalEntry = entries.get('viewer-total');
 
-                    if (totalEntry) totalEntry.value = total;
+                    if (totalEntry) {
+                        totalEntry.value = total;
+                    }
                 }
 
-                debug('Viewer state:', {
+                debug('Estado dos viewers:', {
                     total,
                     platforms: { ...viewerCounts }
                 });
@@ -850,14 +907,7 @@
                     return;
                 }
 
-                /*
-                 * viewer_updates representa um snapshot.
-                 *
-                 * Todas as plataformas registradas começam em zero.
-                 * Plataformas ausentes no snapshot permanecem registradas.
-                 * Plataformas configuradas pela URL nunca desaparecem.
-                 */
-
+                // O snapshot zera plataformas ausentes sem removê-las.
                 registeredPlatforms.forEach(platform => {
                     viewerCounts[platform] = 0;
                 });
@@ -926,7 +976,7 @@
                         break;
 
                     default:
-                        debug('Evento ignorado pelo contador:', eventName || '(sem evento)');
+                        debug('Evento ignorado:', eventName || '(sem evento)');
                 }
             }
 
@@ -955,7 +1005,7 @@
                     return;
                 }
 
-                debug('Mensagem recebida sem payload SSN reconhecido:', raw);
+                debug('Mensagem recebida sem payload reconhecido:', raw);
             }
 
             // ================================================================
@@ -1036,6 +1086,7 @@
 
                 sockets.push(connection);
 
+                // Reconexão progressiva com limite de espera.
                 function scheduleReconnect() {
                     if (connection.closed) return;
 
@@ -1043,7 +1094,10 @@
 
                     connection.attempts++;
 
-                    const delay = Math.min(12000, 500 * connection.attempts);
+                    const delay = Math.min(
+                        15000,
+                        500 * (2 ** Math.min(connection.attempts, 5))
+                    );
 
                     warn(`${connection.name}: reconectando em ${delay}ms.`);
 
@@ -1064,6 +1118,11 @@
                     }
 
                     connection.socket.onopen = () => {
+                        if (connection.closed) {
+                            connection.socket.close();
+                            return;
+                        }
+
                         connection.attempts = 0;
 
                         const joinMessage = {
@@ -1074,9 +1133,13 @@
 
                         debug(`${connection.name}: enviando join.`, joinMessage);
 
-                        connection.socket.send(JSON.stringify(joinMessage));
-
-                        success(`${connection.name}: WebSocket conectado.`);
+                        try {
+                            connection.socket.send(JSON.stringify(joinMessage));
+                            success(`${connection.name}: WebSocket conectado.`);
+                        } catch (err) {
+                            error(`${connection.name}: falha ao enviar join.`, err);
+                            connection.socket.close();
+                        }
                     };
 
                     connection.socket.onmessage = event => {
@@ -1216,7 +1279,7 @@
                             connection.socket.onclose = null;
                             connection.socket.close();
                         } catch {
-                            // Ignora erros durante unload.
+                            // Ignora erros durante o encerramento.
                         }
                     }
                 });
@@ -1246,6 +1309,7 @@
                 console.log('Debug:', CONFIG.debug);
                 console.log('Initial platforms:', [...configuredPlatforms]);
                 console.log('Icons sprite:', ICONS_URL);
+                console.log('Icon viewBox:', ICON_VIEWBOX);
                 console.log('Available icons:', [...AVAILABLE_ICONS]);
 
                 console.groupEnd();
@@ -1258,7 +1322,7 @@
             function initialize() {
                 console.group(`${LOG_PREFIX} inicialização`);
 
-                log('Inicializando overlay de viewers...');
+                log('Inicializando Views Overlay...');
 
                 logConfiguration();
 
