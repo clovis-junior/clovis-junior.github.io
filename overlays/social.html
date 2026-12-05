@@ -666,11 +666,12 @@
             }
 
             function updateSocialIcon(social) {
-                const icon = socialElement.querySelector(".social-icon use");
+                const icon = socialElement.querySelector(".social-icon");
+                const use = icon?.querySelector("use");
             
-                if (!icon) return;
+                if (!icon || !use) return icon;
             
-                icon.setAttribute("href", `${ICONS_URL}#${social.network}`);
+                use.setAttribute("href", `${ICONS_URL}#${social.network}`);
             
                 if (previousNetworkClass) {
                     socialElement.classList.remove(previousNetworkClass);
@@ -679,8 +680,10 @@
                 previousNetworkClass = `social-${social.network}`;
             
                 socialElement.classList.add(previousNetworkClass);
+            
+                return icon;
             }
-        
+            
             async function showSocial(index) {
                 if (isTransitioning) return;
             
@@ -691,36 +694,39 @@
                 const previousSocial = socials[currentIndex];
                 const nextSocial = socials[index];
             
-                // Verifica se o identificador permanece igual.
                 const sameHandle = previousSocial &&
                     previousSocial.handle.toLowerCase() ===
                     nextSocial.handle.toLowerCase();
             
-                // Animação de saída.
-                if (socialElement.dataset.network) {
+                currentIndex = index;
+            
+                if (sameHandle) {
+                    // Anima somente o ícone na saída.
+                    const icon = socialElement.querySelector(".social-icon");
+            
+                    await playAnimation(icon, config.animationOut);
+            
+                    // Troca somente o ícone.
+                    updateSocialIcon(nextSocial);
+            
+                    // Anima somente o ícone na entrada.
+                    await playAnimation(icon, config.animationIn);
+                } else {
+                    // Animação padrão: elemento inteiro.
                     await playAnimation(
                         socialElement,
                         config.animationOut
                     );
-                }
             
-                currentIndex = index;
-            
-                if (sameHandle) {
-                    // Atualiza somente o ícone.
-                    updateSocialIcon(nextSocial);
-                } else {
-                    // Atualiza o ícone e o identificador.
                     renderSocial(nextSocial);
+            
+                    await playAnimation(
+                        socialElement,
+                        config.animationIn
+                    );
                 }
             
                 socialElement.dataset.network = nextSocial.network;
-            
-                // Animação de entrada.
-                await playAnimation(
-                    socialElement,
-                    config.animationIn
-                );
             
                 isTransitioning = false;
             
