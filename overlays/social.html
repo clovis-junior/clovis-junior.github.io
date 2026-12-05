@@ -670,12 +670,8 @@
             
                 if (!icon) return;
             
-                icon.setAttribute(
-                    "href",
-                    `${ICONS_URL}#${social.network}`
-                );
+                icon.setAttribute("href", `${ICONS_URL}#${social.network}`);
             
-                // Atualiza a classe da rede.
                 if (previousNetworkClass) {
                     socialElement.classList.remove(previousNetworkClass);
                 }
@@ -683,8 +679,6 @@
                 previousNetworkClass = `social-${social.network}`;
             
                 socialElement.classList.add(previousNetworkClass);
-            
-                socialElement.dataset.network = social.network;
             }
         
             async function showSocial(index) {
@@ -697,23 +691,12 @@
                 const previousSocial = socials[currentIndex];
                 const nextSocial = socials[index];
             
-                currentIndex = index;
+                // Verifica se o identificador permanece igual.
+                const sameHandle = previousSocial &&
+                    previousSocial.handle.toLowerCase() ===
+                    nextSocial.handle.toLowerCase();
             
-                // Se o identificador for igual, troca somente o ícone.
-                if (
-                    previousSocial &&
-                    previousSocial.handle.toLowerCase() === nextSocial.handle.toLowerCase()
-                ) {
-                    updateSocialIcon(nextSocial);
-            
-                    isTransitioning = false;
-            
-                    scheduleNext();
-            
-                    return;
-                }
-            
-                // Saída da rede atual.
+                // Animação de saída.
                 if (socialElement.dataset.network) {
                     await playAnimation(
                         socialElement,
@@ -721,11 +704,19 @@
                     );
                 }
             
-                renderSocial(nextSocial);
+                currentIndex = index;
+            
+                if (sameHandle) {
+                    // Atualiza somente o ícone.
+                    updateSocialIcon(nextSocial);
+                } else {
+                    // Atualiza o ícone e o identificador.
+                    renderSocial(nextSocial);
+                }
             
                 socialElement.dataset.network = nextSocial.network;
             
-                // Entrada da próxima rede.
+                // Animação de entrada.
                 await playAnimation(
                     socialElement,
                     config.animationIn
