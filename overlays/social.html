@@ -664,14 +664,55 @@
                     showSocial(nextIndex);
                 }, getSocialDuration(currentSocial));
             }
+
+            function updateSocialIcon(social) {
+                const icon = socialElement.querySelector(".social-icon use");
+            
+                if (!icon) return;
+            
+                icon.setAttribute(
+                    "href",
+                    `${ICONS_URL}#${social.network}`
+                );
+            
+                // Atualiza a classe da rede.
+                if (previousNetworkClass) {
+                    socialElement.classList.remove(previousNetworkClass);
+                }
+            
+                previousNetworkClass = `social-${social.network}`;
+            
+                socialElement.classList.add(previousNetworkClass);
+            
+                socialElement.dataset.network = social.network;
+            }
         
             async function showSocial(index) {
                 if (isTransitioning) return;
-        
+            
                 isTransitioning = true;
-        
+            
                 clearTimeout(cycleTimer);
-        
+            
+                const previousSocial = socials[currentIndex];
+                const nextSocial = socials[index];
+            
+                currentIndex = index;
+            
+                // Se o identificador for igual, troca somente o ícone.
+                if (
+                    previousSocial &&
+                    previousSocial.handle.toLowerCase() === nextSocial.handle.toLowerCase()
+                ) {
+                    updateSocialIcon(nextSocial);
+            
+                    isTransitioning = false;
+            
+                    scheduleNext();
+            
+                    return;
+                }
+            
                 // Saída da rede atual.
                 if (socialElement.dataset.network) {
                     await playAnimation(
@@ -679,23 +720,19 @@
                         config.animationOut
                     );
                 }
-        
-                currentIndex = index;
-        
-                const social = socials[currentIndex];
-        
-                renderSocial(social);
-        
-                socialElement.dataset.network = social.network;
-        
+            
+                renderSocial(nextSocial);
+            
+                socialElement.dataset.network = nextSocial.network;
+            
                 // Entrada da próxima rede.
                 await playAnimation(
                     socialElement,
                     config.animationIn
                 );
-        
+            
                 isTransitioning = false;
-        
+            
                 scheduleNext();
             }
         
