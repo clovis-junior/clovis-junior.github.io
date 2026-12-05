@@ -4,29 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Chat Overlay - Social Stream Ninja</title>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap"
-        type="text/css"
-    >
-
+        type="text/css">
     <link
         rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"
-        type="text/css"
-    >
-
+        type="text/css">
     <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
 
     <style type="text/css">
-
         @charset 'UTF-8';
 
         /* ==========================================
@@ -524,1507 +516,855 @@
 
 
     <script type="text/javascript" defer>
-
-        (() => {
-
-            'use strict';
-
-
-            // ==========================================
-            // URL PARAMS / CONFIG
-            // ==========================================
-
-            const urlParams =
-                new URLSearchParams(
-                    window.location.search.toLowerCase()
-                );
-
-
-            const CONFIG = {
-
-                roomID:
-                    urlParams.get('session') ||
-                    'iWWnKL28tQ',
-
-                password:
-                    'false',
-
-                featuredMode:
-                    false,
-
-                reversed:
-                    urlParams.has('reverse'),
-
-                darkMode:
-                    urlParams.has('darkmode'),
-
-                hideCommands:
-                    urlParams.has('hidecommands'),
-
-                useUserColor:
-                    urlParams.has('usercolor'),
-
-                messageDuration:
-                    Number(
-                        urlParams.get('messageduration')
-                    ) || 30000,
-
-                maxBadges:
-                    Number(
-                        urlParams.get('limitbadges')
-                    ) || Infinity,
-
-                maxMessages:
-                    Number(
-                        urlParams.get('limit')
-                    ) || Infinity,
-
-                serverURL:
-                    urlParams.get('server') ||
-                    urlParams.get('server2') ||
-                    (
-                        urlParams.has('localserver')
-                            ? 'ws://127.0.0.1:3000'
-                            : 'wss://io.socialstream.ninja'
-                    ),
-
-                useSocket:
-                    urlParams.has('server') ||
-                    urlParams.has('server2')
-            };
-
-
-            // ==========================================
-            // DOM
-            // ==========================================
-
-            const DOM = {
-
-                container:
-                    document.querySelector(
-                        '.main-container'
-                    ),
-
-                templates: {
-
-                    message:
-                        document.getElementById(
-                            'message-template'
-                        ),
-
-                    link:
-                        document.getElementById(
-                            'link-template'
-                        ),
-
-                    mention:
-                        document.getElementById(
-                            'mention-template'
-                        )
-                }
-            };
-
-
-            // ==========================================
-            // STATE
-            // ==========================================
-
-            const state = {
-
-                socket:
-                    null,
-
-                reconnectAttempts:
-                    0,
-
-                messageTimers:
-                    new Map()
-            };
-
-
-            // ==========================================
-            // INIT
-            // ==========================================
-
-            if (CONFIG.reversed) {
-
-                DOM.container.classList.add(
-                    'reverse'
-                );
-            }
-
-
-            // ==========================================
-            // GENERIC HELPERS
-            // ==========================================
-
-            const isObject =
-                value =>
-                    value !== null &&
-                    typeof value === 'object';
-
-
-            const safeText =
-                value =>
-                    value?.toString?.() || '';
-
-
-            const nextFrame =
-                () =>
-                    new Promise(resolve =>
-                        requestAnimationFrame(resolve)
-                    );
-
-
-            const createElement =
-                (
-                    tag,
-                    className = ''
-                ) => {
-
-                    const element =
-                        document.createElement(tag);
-
-                    if (className) {
-                        element.className =
-                            className;
-                    }
-
-                    return element;
-                };
-
-
-            // ==========================================
-            // COLOR HELPERS
-            // ==========================================
-
-            function normalizeColor(color) {
-
-                if (!color) {
-                    return '';
-                }
-
-                let normalized =
-                    safeText(color).trim();
-
-
-                // #RGB / RGB
-                if (
-                    /^[A-Fa-f0-9]{3}$/.test(
-                        normalized
-                    )
-                ) {
-
-                    normalized =
-                        `#${normalized}`;
-                }
-
-
-                // #RRGGBB / RRGGBB
-                if (
-                    /^[A-Fa-f0-9]{6}$/.test(
-                        normalized
-                    )
-                ) {
-
-                    normalized =
-                        `#${normalized}`;
-                }
-
-
-                const temp =
-                    document.createElement('div');
-
-                temp.style.color =
-                    normalized;
-
-                document.body.appendChild(temp);
-
-
-                const computed =
-                    getComputedStyle(temp).color;
-
-
-                temp.remove();
-
-
-                return computed;
-            }
-
-
-            function isDarkColor(color) {
-
-                const normalized =
-                    normalizeColor(color);
-
-                const rgbMatch =
-                    normalized.match(
-                        /^rgba?\((\d+),\s*(\d+),\s*(\d+)/i
-                    );
-
-
-                if (!rgbMatch) {
-                    return false;
-                }
-
-
-                const red =
-                    Number(rgbMatch[1]);
-
-                const green =
-                    Number(rgbMatch[2]);
-
-                const blue =
-                    Number(rgbMatch[3]);
-
-
-                const brightness =
-                    (
-                        red * 299 +
-                        green * 587 +
-                        blue * 114
-                    ) / 1000;
-
-
-                return brightness < 122;
-            }
-
-
-            // ==========================================
-            // HEIGHT / LAYOUT
-            // ==========================================
-
-            function getTrueHeight(element) {
-
-                if (!element) {
-                    return 0;
-                }
-
-
-                const style =
-                    getComputedStyle(element);
-
-
-                const parentStyle =
-                    element.parentElement
-                        ? getComputedStyle(
-                            element.parentElement
-                        )
-                        : null;
-
-
-                let childrenHeight = 0;
-
-
-                for (
-                    const child
-                    of element.children
-                ) {
-
-                    childrenHeight +=
-                        child.offsetHeight;
-                }
-
-
-                return (
-                    childrenHeight +
-                    element.scrollHeight +
-                    (parseFloat(style.gap) || 0) +
-                    (parseFloat(parentStyle?.gap) || 0)
-                );
-            }
-
-
-            async function waitForImageLoad(image) {
-
-                if (
-                    !image ||
-                    image.complete
-                ) {
-                    return;
-                }
-
-
-                await new Promise(resolve => {
-
-                    const finish =
-                        () => resolve();
-
-
-                    image.addEventListener(
-                        'load',
-                        finish,
-                        { once: true }
-                    );
-
-                    image.addEventListener(
-                        'error',
-                        finish,
-                        { once: true }
-                    );
-
-                });
-            }
-
-
-            // ==========================================
-            // MESSAGE FORMATTERS
-            // ==========================================
-
-            function createTemplateHTML(
-                template,
-                selector,
-                text
-            ) {
-
-                const fragment =
-                    template?.content?.cloneNode(true);
-
-
-                const element =
-                    fragment?.querySelector(
-                        selector
-                    );
-
-
-                if (!element) {
-                    return text;
-                }
-
-
-                element.textContent =
-                    text;
-
-
-                return element.outerHTML;
-            }
-
-
-            function formatMessageText(text = '') {
-
-                let formatted =
-                    safeText(text);
-
-
-                // URLs
-                formatted =
-                    formatted.replace(
-                        /(?<![\(\"\'\=])(https?\:\/\/[^\s\<\>\"\'\)]+)/gi,
-
-                        match =>
-                            createTemplateHTML(
-                                DOM.templates.link,
-                                '.link',
-                                match
-                            )
-                    );
-
-
-                // Mentions
-                formatted =
-                    formatted.replace(
-                        /\@([A-Za-z0-9\-\_]{4,})/gi,
-
-                        match =>
-                            createTemplateHTML(
-                                DOM.templates.mention,
-                                '.mention',
-                                match
-                            )
-                    );
-
-
-                return formatted;
-            }
-
-
-            // ==========================================
-            // BADGES
-            // ==========================================
-
-            function createBadge(src) {
-
-                if (!src) {
-                    return null;
-                }
-
-
-                const image =
-                    new Image();
-
-
-                const element =
-                    createElement(
-                        'img',
-                        'badge'
-                    );
-
-
-                image.onload =
-                    ({ target }) => {
-
-                        element.src =
-                            target.src;
-                    };
-
-
-                image.src =
-                    src;
-
-
-                return element;
-            }
-
-
-            function createSVGbadge(html) {
-
-                if (!html) {
-                    return null;
-                }
-
-
-                const wrapper =
-                    createElement(
-                        'span',
-                        'badge'
-                    );
-
-
-                const svg =
-                    document.createElement('svg');
-
-
-                svg.innerHTML =
-                    html;
-
-
-                wrapper.appendChild(svg);
-
-
-                return wrapper;
-            }
-
-
-            function createSource(platform) {
-
-                if (!platform) {
-                    return null;
-                }
-
-
-                return createElement(
-                    'span',
-                    `source ${platform}`
-                );
-            }
-
-
-            // ==========================================
-            // CONTENT IMAGE / GIF
-            // ==========================================
-
-            function createContentImage(
-                src,
-                alt = 'Chat image'
-            ) {
-
-                if (!src) {
-                    return null;
-                }
-
-
-                const wrapper =
-                    createElement(
-                        'div',
-                        'content-media'
-                    );
-
-
-                const image =
-                    createElement(
-                        'img',
-                        'content-image'
-                    );
-
-
-                image.src =
-                    src;
-
-                image.alt =
-                    alt;
-
-                image.loading =
-                    'eager';
-
-                image.decoding =
-                    'async';
-
-
-                image.onerror =
-                    () => {
-
-                        wrapper.remove();
-                    };
-
-
-                wrapper.appendChild(
-                    image
-                );
-
-
-                return {
-                    wrapper,
-                    image
-                };
-            }
-
-
-            // ==========================================
-            // MESSAGE REMOVE
-            // ==========================================
-
-            function removeMessage(
-                messageElement
-            ) {
-
-                if (
-                    !messageElement?.parentNode
-                ) {
-                    return;
-                }
-
-
-                const messageId =
-                    messageElement.id;
-
-
-                const timeout =
-                    state.messageTimers.get(
-                        messageId
-                    );
-
-
-                if (timeout) {
-
-                    clearTimeout(
-                        timeout
-                    );
-
-                    state.messageTimers.delete(
-                        messageId
-                    );
-                }
-
-
-                messageElement.remove();
-            }
-
-
-            // ==========================================
-            // MESSAGE VALIDATION
-            // ==========================================
-
-            function isValidMessage(data) {
-
-                if (!data) {
-                    return false;
-                }
-
-
-                const hasText =
-                    Boolean(
-                        data.chatmessage
-                    );
-
-
-                const hasImage =
-                    Boolean(
-                        data.contentimg
-                    );
-
-
-                const hasContent =
-                    hasText ||
-                    hasImage;
-
-
-                if (
-                    !data.chatname ||
-                    !hasContent
-                ) {
-                    return false;
-                }
-
-
-                if (
-                    data.hasDonation ||
-                    data.donation
-                ) {
-                    return false;
-                }
-
-
-                if (
-                    CONFIG.hideCommands &&
-                    hasText &&
-                    data.chatmessage.startsWith('!')
-                ) {
-                    return false;
-                }
-
-
-                return true;
-            }
-
-
-            // ==========================================
-            // MESSAGE ELEMENT CREATION
-            // ==========================================
-
-            function createMessageElement(
-                data
-            ) {
-
-                const fragment =
-                    DOM.templates.message
-                        .content
-                        .cloneNode(true);
-
-
-                const messageElement =
-                    fragment.querySelector(
-                        '.chat'
-                    );
-
-
-                const usernameElement =
-                    fragment.querySelector(
-                        '.chat-user-name'
-                    );
-
-
-                const badgesContainer =
-                    fragment.querySelector(
-                        '.chat-user-badges'
-                    );
-
-
-                const messageContent =
-                    fragment.querySelector(
-                        '.chat-message-content'
-                    );
-
-
-                return {
-                    messageElement,
-                    usernameElement,
-                    badgesContainer,
-                    messageContent
-                };
-            }
-
-
-            // ==========================================
-            // USER COLOR
-            // ==========================================
-
-            function getUserColor(data) {
-
-                return (
-                    data.nameColor ||
-                    data.chatnameColor ||
-                    data.textColor ||
-                    data.color ||
-                    '#030712'
-                );
-            }
-
-
-            function applyUserColor(
-                element,
-                color
-            ) {
-
-                if (!element || !color) {
-                    return;
-                }
-
-
-                const normalizedColor =
-                    normalizeColor(color);
-
-
-                if (!normalizedColor) {
-                    return;
-                }
-
-
-                element.style.setProperty(
-                    '--color',
-                    normalizedColor,
-                    'important'
-                );
-
-
-                element.classList.toggle(
-                    'dark-text',
-                    isDarkColor(
-                        normalizedColor
-                    )
-                );
-            }
-
-
-            // ==========================================
-            // SOURCE
-            // ==========================================
-
-            function renderSource(
-                container,
-                platform
-            ) {
-
-                if (!platform) {
-                    return;
-                }
-
-
-                const source =
-                    createSource(platform);
-
-
-                if (source) {
-
-                    container.appendChild(
-                        source
-                    );
-                }
-            }
-
-
-            // ==========================================
-            // BADGES
-            // ==========================================
-
-            function renderBadges(
-                container,
-                badges
-            ) {
-
-                if (!Array.isArray(badges)) {
-                    return;
-                }
-
-
-                for (
-                    const badge
-                    of badges.slice(
-                        0,
-                        CONFIG.maxBadges
-                    )
-                ) {
-
-                    let badgeElement =
-                        null;
-
-
-                    if (isObject(badge)) {
-
-                        if (
-                            badge.type === 'img' &&
-                            badge.src
-                        ) {
-
-                            badgeElement =
-                                createBadge(
-                                    badge.src
-                                );
-
-                        } else if (
-                            badge.type === 'svg' &&
-                            badge.html
-                        ) {
-
-                            badgeElement =
-                                createSVGbadge(
-                                    badge.html
-                                );
-                        }
-
-                    } else {
-
-                        badgeElement =
-                            createBadge(
-                                badge
-                            );
-                    }
-
-
-                    if (badgeElement) {
-
-                        container.appendChild(
-                            badgeElement
-                        );
-                    }
-                }
-            }
-
-
-            // ==========================================
-            // MESSAGE CONTENT
-            // ==========================================
-
-            function renderMessageContent(
-                content,
-                data
-            ) {
-
-                const {
-                    chatmessage,
-                    contentimg,
-                    meta
-                } = data;
-
-
-                // ------------------------------------------
-                // TEXT
-                // ------------------------------------------
-
-                if (chatmessage) {
-
-                    content.innerHTML =
-                        formatMessageText(
-                            chatmessage
-                        );
-                }
-
-
-                // ------------------------------------------
-                // CONTENT IMAGE / GIF
-                // ------------------------------------------
-
-                if (contentimg) {
-
-                    const image =
-                        createContentImage(
-                            contentimg,
-                            meta?.gifLabel ||
-                            'Chat image'
-                        );
-
-
-                    if (image) {
-
-                        content.appendChild(
-                            image.wrapper
-                        );
-
-
-                        return image.image;
-                    }
-                }
-
-
-                return null;
-            }
-
-
-            // ==========================================
-            // MESSAGE INSERTION
-            // ==========================================
-
-            function insertMessage(
-                messageElement
-            ) {
-
-                if (CONFIG.reversed) {
-
-                    const firstMessage =
-                        DOM.container.querySelector(
-                            '.chat'
-                        );
-
-
-                    if (firstMessage) {
-
-                        DOM.container.insertBefore(
-                            messageElement,
-                            firstMessage
-                        );
-
-                    } else {
-
-                        DOM.container.appendChild(
-                            messageElement
-                        );
-                    }
-
-                    return;
-                }
-
-
-                DOM.container.appendChild(
-                    messageElement
-                );
-            }
-
-
-            // ==========================================
-            // MESSAGE LIMIT
-            // ==========================================
-
-            function enforceMessageLimit() {
-
-                if (
-                    !Number.isFinite(
-                        CONFIG.maxMessages
-                    )
-                ) {
-                    return;
-                }
-
-
-                const messages =
-                    DOM.container.querySelectorAll(
-                        '.chat'
-                    );
-
-
-                if (
-                    messages.length <=
-                    CONFIG.maxMessages
-                ) {
-                    return;
-                }
-
-
-                const oldestMessage =
-                    CONFIG.reversed
-                        ? messages[
-                            messages.length - 1
-                        ]
-                        : messages[0];
-
-
-                if (oldestMessage) {
-
-                    removeMessage(
-                        oldestMessage
-                    );
-                }
-            }
-
-
-            // ==========================================
-            // AUTO REMOVE
-            // ==========================================
-
-            function scheduleMessageRemoval(
-                messageElement,
-                messageId
-            ) {
-
-                const timeout =
-                    setTimeout(
-                        () => {
-
-                            removeMessage(
-                                messageElement
-                            );
-
-                        },
-                        CONFIG.messageDuration + 250
-                    );
-
-
-                state.messageTimers.set(
-                    messageId,
-                    timeout
-                );
-            }
-
-
-            // ==========================================
-            // MESSAGE CREATION
-            // ==========================================
-
-            async function addMessageToOverlay(
-                data
-            ) {
-
-                if (
-                    !isValidMessage(data)
-                ) {
-                    return;
-                }
-
-
-                const {
-                    chatname,
-                    type,
-                    chatbadges,
-                    mid
-                } = data;
-
-
-                // ------------------------------------------
-                // CREATE DOM
-                // ------------------------------------------
-
-                const {
-                    messageElement,
-                    usernameElement,
-                    badgesContainer,
-                    messageContent
-                } =
-                    createMessageElement(
-                        data
-                    );
-
-
-                // ------------------------------------------
-                // MESSAGE ID
-                // ------------------------------------------
-
-                const messageId =
-                    mid ||
-                    `msg-${Date.now()}-${Math.random()
-                        .toString(36)
-                        .slice(2, 8)}`;
-
-
-                messageElement.id =
-                    messageId;
-
-
-                // ------------------------------------------
-                // DATA ATTRIBUTES
-                // ------------------------------------------
-
-                messageElement.dataset.platform =
-                    type || '';
-
-
-                messageElement.dataset.from =
-                    chatname;
-
-
-                // ------------------------------------------
-                // THEME
-                // ------------------------------------------
-
-                messageElement.classList.toggle(
-                    'dark',
-                    CONFIG.darkMode
-                );
-
-
-                // ------------------------------------------
-                // USERNAME
-                // ------------------------------------------
-
-                usernameElement.textContent =
-                    chatname;
-
-
-                usernameElement.classList.toggle(
-                    'own',
-                    CONFIG.useUserColor
-                );
-
-
-                if (CONFIG.useUserColor) {
-
-                    applyUserColor(
-                        usernameElement,
-                        getUserColor(data)
-                    );
-                }
-
-
-                // ------------------------------------------
-                // SOURCE
-                // ------------------------------------------
-
-                renderSource(
-                    badgesContainer,
-                    type
-                );
-
-
-                // ------------------------------------------
-                // BADGES
-                // ------------------------------------------
-
-                renderBadges(
-                    badgesContainer,
-                    chatbadges
-                );
-
-
-                // ------------------------------------------
-                // CONTENT
-                // ------------------------------------------
-
-                const contentImage =
-                    renderMessageContent(
-                        messageContent,
-                        data
-                    );
-
-
-                // ------------------------------------------
-                // INSERT
-                // ------------------------------------------
-
-                insertMessage(
-                    messageElement
-                );
-
-
-                // ------------------------------------------
-                // FORCE REFLOW
-                // ------------------------------------------
-
-                void messageElement.offsetWidth;
-
-
-                // ------------------------------------------
-                // WAIT FOR IMAGE
-                // ------------------------------------------
-
-                if (contentImage) {
-
-                    await waitForImageLoad(
-                        contentImage
-                    );
-                }
-
-
-                // ------------------------------------------
-                // SCROLL
-                // ------------------------------------------
-
-                DOM.container.scrollTo({
-
-                    top:
-                        DOM.container.scrollHeight,
-
-                    behavior:
-                        'smooth'
-                });
-
-
-                // ------------------------------------------
-                // NEXT FRAME
-                // ------------------------------------------
-
-                await nextFrame();
-
-
-                // ------------------------------------------
-                // EXPAND MESSAGE
-                // ------------------------------------------
-
-                messageElement.style.setProperty(
-                    'max-height',
-                    `${getTrueHeight(messageElement)}px`,
-                    'important'
-                );
-
-
-                // ------------------------------------------
-                // ANIMATION
-                // ------------------------------------------
-
-                messageElement.style.setProperty(
-                    'animation-delay',
-                    `0s, ${CONFIG.messageDuration}ms`
-                );
-
-
-                // ------------------------------------------
-                // AUTO REMOVE
-                // ------------------------------------------
-
-                scheduleMessageRemoval(
-                    messageElement,
-                    messageId
-                );
-
-
-                // ------------------------------------------
-                // MESSAGE LIMIT
-                // ------------------------------------------
-
-                enforceMessageLimit();
-            }
-
-
-            // ==========================================
-            // IFRAME BRIDGE
-            // ==========================================
-
-            function createBridgeIframe() {
-
-                const iframe =
-                    document.createElement(
-                        'iframe'
-                    );
-
-
-                iframe.src =
-                    CONFIG.featuredMode
-
-                        ? `https://vdo.socialstream.ninja/?ln&password=${CONFIG.password}&salt=vdo.ninja&label=overlay&exclude=${CONFIG.roomID}&scene&novideo&noaudio&cleanoutput&room=${CONFIG.roomID}`
-
-                        : `https://vdo.socialstream.ninja/?ln&salt=vdo.ninja&password=${CONFIG.password}&push&label=dock&vd=0&ad=0&novideo&noaudio&autostart&cleanoutput&room=${CONFIG.roomID}`;
-
-
-                iframe.allow =
-                    'midi;geolocation;microphone;';
-
-
-                iframe.style.cssText = `
-                    width: 0;
-                    height: 0;
-                    position: fixed;
-                    left: -100px;
-                    top: -100px;
-                    border: 0;
-                    pointer-events: none;
-                `;
-
-
-                document.body.appendChild(
-                    iframe
-                );
-
-
-                window.addEventListener(
-                    'message',
-                    ({ source, data }) => {
-
-                        // ------------------------------------------
-                        // SECURITY / SOURCE CHECK
-                        // ------------------------------------------
-
-                        if (
-                            source !==
-                            iframe.contentWindow
-                        ) {
-                            return;
-                        }
-
-
-                        // ------------------------------------------
-                        // SSN DATA
-                        // ------------------------------------------
-
-                        const overlayData =
-                            data?.dataReceived
-                                ?.overlayNinja;
-
-
-                        if (!overlayData) {
-                            return;
-                        }
-
-
-                        addMessageToOverlay(
-                            overlayData
-                        );
-                    }
-                );
-
-
-                return iframe;
-            }
-
-
-            // ==========================================
-            // WEBSOCKET
-            // ==========================================
-
-            function connectSocket() {
-
-                if (!CONFIG.useSocket) {
-                    return;
-                }
-
-
-                // ------------------------------------------
-                // CLOSE PREVIOUS SOCKET
-                // ------------------------------------------
-
-                if (state.socket) {
-
-                    state.socket.close();
-                }
-
-
-                // ------------------------------------------
-                // CREATE SOCKET
-                // ------------------------------------------
-
-                state.socket =
-                    new WebSocket(
-                        CONFIG.serverURL
-                    );
-
-
-                // ------------------------------------------
-                // OPEN
-                // ------------------------------------------
-
-                state.socket.onopen =
-                    () => {
-
-                        state.reconnectAttempts =
-                            0;
-
-
-                        state.socket.send(
-                            JSON.stringify({
-
-                                join:
-                                    CONFIG.roomID,
-
-                                out:
-                                    3,
-
-                                in:
-                                    4
-                            })
-                        );
-                    };
-
-
-                // ------------------------------------------
-                // MESSAGE
-                // ------------------------------------------
-
-                state.socket.onmessage =
-                    ({ data }) => {
-
-                        if (!data) {
-                            return;
-                        }
-
-
-                        try {
-
-                            const parsed =
-                                JSON.parse(
-                                    data
-                                );
-
-
-                            if (parsed) {
-
-                                addMessageToOverlay(
-                                    parsed
-                                );
-                            }
-
-                        } catch (error) {
-
-                            console.error(
-                                '[WebSocket] Parse error:',
-                                error,
-                                data
-                            );
-                        }
-                    };
-
-
-                // ------------------------------------------
-                // ERROR
-                // ------------------------------------------
-
-                state.socket.onerror =
-                    error => {
-
-                        console.error(
-                            '[WebSocket] Error:',
-                            error
-                        );
-                    };
-
-
-                // ------------------------------------------
-                // CLOSE / RECONNECT
-                // ------------------------------------------
-
-                state.socket.onclose =
-                    () => {
-
-                        state.reconnectAttempts++;
-
-
-                        const reconnectDelay =
-                            Math.min(
-                                100 *
-                                state.reconnectAttempts,
-                                5000
-                            );
-
-
-                        setTimeout(
-                            connectSocket,
-                            reconnectDelay
-                        );
-                    };
-            }
-
-
-            // ==========================================
-            // VISIBILITY RECOVERY
-            // ==========================================
-
-            document.addEventListener(
-                'visibilitychange',
-                () => {
-
-                    if (
-                        document.visibilityState !==
-                        'visible'
-                    ) {
-                        return;
-                    }
-
-
-                    if (
-                        !CONFIG.useSocket
-                    ) {
-                        return;
-                    }
-
-
-                    if (
-                        state.socket &&
-                        state.socket.readyState ===
-                        WebSocket.OPEN
-                    ) {
-                        return;
-                    }
-
-
-                    connectSocket();
-                }
-            );
-
-
-            // ==========================================
-            // INIT
-            // ==========================================
-
-            createBridgeIframe();
-
-            connectSocket();
-
-        })();
-
+      (() => {
+          'use strict';
+      
+          // ==========================================
+          // URL PARAMS / CONFIG
+          // Lê os parâmetros sem modificar seus valores.
+          // ==========================================
+      
+          const urlParams = new URLSearchParams(window.location.search);
+      
+          function getParam(name) {
+              for (const [key, value] of urlParams.entries()) {
+                  if (key.toLowerCase() === name.toLowerCase()) return value;
+              }
+              return null;
+          }
+      
+          function hasParam(name) {
+              return urlParams.has(name) || [...urlParams.keys()].some(key => key.toLowerCase() === name.toLowerCase());
+          }
+      
+          function parseLimit(value, fallback = Infinity) {
+              if (value === null || value.trim() === '') return fallback;
+              const number = Number(value);
+              return Number.isFinite(number) ? Math.max(0, Math.floor(number)) : fallback;
+          }
+      
+          const CONFIG = {
+              roomID: getParam('session') || 'iWWnKL28tQ',
+              password: 'false',
+              featuredMode: false,
+              reversed: hasParam('reverse'),
+              darkMode: hasParam('darkmode'),
+              hideCommands: hasParam('hidecommands'),
+              useUserColor: hasParam('usercolor'),
+              strictMode: hasParam('strictmode'),
+              strictModeWindow: 10,
+              messageDuration: Number(getParam('messageduration')) > 0 ? Number(getParam('messageduration')) : 30000,
+              maxBadges: parseLimit(getParam('limitbadges')),
+              maxMessages: parseLimit(getParam('limit')),
+              serverURL: getParam('server') || getParam('server2') || (hasParam('localserver') ? 'ws://127.0.0.1:3000' : 'wss://io.socialstream.ninja'),
+              useSocket: hasParam('server') || hasParam('server2') || hasParam('localserver')
+          };
+      
+          // ==========================================
+          // DOM
+          // Referências aos elementos e templates.
+          // ==========================================
+      
+          const DOM = {
+              container: document.querySelector('.main-container'),
+              templates: {
+                  message: document.getElementById('message-template'),
+                  link: document.getElementById('link-template'),
+                  mention: document.getElementById('mention-template')
+              }
+          };
+      
+          if (!DOM.container || !DOM.templates.message?.content) {
+              console.error('[Chat Overlay] Container ou template de mensagem não encontrado.');
+              return;
+          }
+      
+          // ==========================================
+          // STATE
+          // Controla conexões, timers e histórico.
+          // ==========================================
+      
+          const state = {
+              socket: null,
+              iframe: null,
+              reconnectAttempts: 0,
+              reconnectTimer: null,
+              shouldReconnect: true,
+              messageTimers: new WeakMap(),
+              recentMessages: [],
+              messageSequence: 0,
+              iframeMessageHandler: null,
+              visibilityHandler: null
+          };
+      
+          if (CONFIG.reversed) DOM.container.classList.add('reverse');
+      
+          // ==========================================
+          // GENERIC HELPERS
+          // Funções reutilizadas pelo overlay.
+          // ==========================================
+      
+          const isObject = value => value !== null && typeof value === 'object';
+          const safeText = value => value?.toString?.() || '';
+          const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+      
+          function createElement(tag, className = '') {
+              const element = document.createElement(tag);
+              if (className) element.className = className;
+              return element;
+          }
+      
+          function isSafeImageURL(value) {
+              if (!value) return false;
+      
+              try {
+                  const url = new URL(value, document.baseURI);
+                  return ['http:', 'https:', 'blob:'].includes(url.protocol) ||
+                      /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(value);
+              } catch {
+                  return false;
+              }
+          }
+      
+          // ==========================================
+          // COLOR HELPERS
+          // Normaliza cores e identifica tons escuros.
+          // ==========================================
+      
+          function normalizeColor(color) {
+              if (!color) return '';
+      
+              let normalized = safeText(color).trim();
+      
+              if (/^[A-Fa-f0-9]{3}$/.test(normalized)) normalized = `#${normalized}`;
+              if (/^[A-Fa-f0-9]{6}$/.test(normalized)) normalized = `#${normalized}`;
+      
+              const temp = document.createElement('div');
+              temp.style.color = normalized;
+      
+              if (!temp.style.color) return '';
+      
+              document.body.appendChild(temp);
+              const computed = getComputedStyle(temp).color;
+              temp.remove();
+      
+              return computed;
+          }
+      
+          function isDarkColor(color) {
+              const normalized = normalizeColor(color);
+              const rgbMatch = normalized.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+      
+              if (!rgbMatch) return false;
+      
+              const [red, green, blue] = rgbMatch.slice(1).map(Number);
+              const brightness = (red * 299 + green * 587 + blue * 114) / 1000;
+      
+              return brightness < 122;
+          }
+      
+          // ==========================================
+          // HEIGHT / LAYOUT
+          // Calcula a altura necessária para expandir a mensagem.
+          // ==========================================
+      
+          function getTrueHeight(element) {
+              if (!element) return 0;
+      
+              const style = getComputedStyle(element);
+              const marginTop = parseFloat(style.marginTop) || 0;
+              const marginBottom = parseFloat(style.marginBottom) || 0;
+      
+              return element.scrollHeight + marginTop + marginBottom;
+          }
+      
+          // Aguarda a imagem, mas não deixa o overlay preso caso ela demore.
+          async function waitForImageLoad(image, timeout = 4000) {
+              if (!image || image.complete) return;
+      
+              await new Promise(resolve => {
+                  let finished = false;
+      
+                  const finish = () => {
+                      if (finished) return;
+                      finished = true;
+                      clearTimeout(timer);
+                      image.removeEventListener('load', finish);
+                      image.removeEventListener('error', finish);
+                      resolve();
+                  };
+      
+                  const timer = setTimeout(finish, timeout);
+      
+                  image.addEventListener('load', finish, { once: true });
+                  image.addEventListener('error', finish, { once: true });
+      
+                  if (image.complete) finish();
+              });
+          }
+      
+          // ==========================================
+          // MESSAGE FORMATTERS
+          // Converte URLs e menções em elementos DOM seguros.
+          // ==========================================
+      
+          function createTemplateElement(template, selector, text, isLink = false) {
+              const element = template?.content?.querySelector(selector)?.cloneNode(true);
+      
+              if (!element) {
+                  const fallback = createElement(isLink ? 'a' : 'span', isLink ? 'link' : 'mention');
+                  fallback.textContent = text;
+                  if (isLink) {
+                      fallback.href = text;
+                      fallback.target = '_blank';
+                      fallback.rel = 'noopener noreferrer';
+                  }
+                  return fallback;
+              }
+      
+              element.textContent = text;
+      
+              if (isLink && element.tagName === 'A') {
+                  element.href = text;
+                  element.target = '_blank';
+                  element.rel = 'noopener noreferrer';
+              }
+      
+              return element;
+          }
+      
+          function formatMessageText(text = '') {
+              const fragment = document.createDocumentFragment();
+              const original = safeText(text);
+              const pattern = /https?:\/\/[^\s<>"')]+|@[A-Za-z0-9_-]{4,}/gi;
+      
+              let lastIndex = 0;
+              let match;
+      
+              while ((match = pattern.exec(original)) !== null) {
+                  let value = match[0];
+                  let isLink = /^https?:\/\//i.test(value);
+      
+                  if (isLink) {
+                      value = value.replace(/[.,!?;:]+$/, '');
+                      if (!isSafeImageURL(value)) isLink = false;
+                  }
+      
+                  // Evita transformar partes de endereços de e-mail em menções.
+                  if (!isLink && match.index > 0 && /[^\s(]/.test(original[match.index - 1])) continue;
+      
+                  if (match.index > lastIndex) {
+                      fragment.appendChild(document.createTextNode(original.slice(lastIndex, match.index)));
+                  }
+      
+                  if (isLink) {
+                      fragment.appendChild(createTemplateElement(DOM.templates.link, '.link', value, true));
+                  } else if (value.startsWith('@')) {
+                      fragment.appendChild(createTemplateElement(DOM.templates.mention, '.mention', value));
+                  } else {
+                      fragment.appendChild(document.createTextNode(value));
+                  }
+      
+                  lastIndex = match.index + value.length;
+      
+                  if (isLink && value.length < match[0].length) {
+                      fragment.appendChild(document.createTextNode(match[0].slice(value.length)));
+                      lastIndex = match.index + match[0].length;
+                  }
+              }
+      
+              if (lastIndex < original.length) {
+                  fragment.appendChild(document.createTextNode(original.slice(lastIndex)));
+              }
+      
+              return fragment;
+          }
+      
+          // ==========================================
+          // BADGES
+          // Renderiza badges de imagem e SVG.
+          // ==========================================
+      
+          function createBadge(src) {
+              if (!isSafeImageURL(src)) return null;
+      
+              const element = createElement('img', 'badge');
+              element.src = src;
+              element.alt = '';
+              element.onerror = () => element.remove();
+      
+              return element;
+          }
+      
+          // Permite somente elementos e atributos SVG conhecidos.
+          function createSVGbadge(html) {
+              if (!html) return null;
+      
+              const allowedTags = new Set([
+                  'path', 'circle', 'rect', 'line', 'polyline', 'polygon',
+                  'ellipse', 'g', 'defs', 'lineargradient', 'radialgradient',
+                  'stop', 'clippath', 'mask'
+              ]);
+      
+              const allowedAttributes = new Set([
+                  'd', 'fill', 'fill-rule', 'fill-opacity', 'stroke',
+                  'stroke-width', 'stroke-linecap', 'stroke-linejoin',
+                  'stroke-opacity', 'viewbox', 'x', 'y', 'x1', 'y1',
+                  'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width',
+                  'height', 'points', 'transform', 'offset', 'stop-color',
+                  'stop-opacity', 'opacity', 'clip-path', 'mask', 'class'
+              ]);
+      
+              const parser = new DOMParser();
+              const parsed = parser.parseFromString(
+                  `<svg xmlns="http://www.w3.org/2000/svg">${html}</svg>`,
+                  'image/svg+xml'
+              );
+      
+              if (parsed.querySelector('parsererror')) return null;
+      
+              const wrapper = createElement('span', 'badge');
+              const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      
+              function copySafeNode(source, destination) {
+                  for (const child of source.children) {
+                      const tag = child.localName.toLowerCase();
+                      if (!allowedTags.has(tag)) continue;
+      
+                      const safeChild = document.createElementNS('http://www.w3.org/2000/svg', child.localName);
+      
+                      for (const attribute of child.attributes) {
+                          const name = attribute.name.toLowerCase();
+                          const value = attribute.value;
+      
+                          if (!allowedAttributes.has(name)) continue;
+                          if (/url\s*\(|javascript:|expression/i.test(value)) continue;
+      
+                          safeChild.setAttribute(attribute.name, value);
+                      }
+      
+                      copySafeNode(child, safeChild);
+                      destination.appendChild(safeChild);
+                  }
+              }
+      
+              copySafeNode(parsed.documentElement, svg);
+      
+              if (!svg.children.length) return null;
+      
+              wrapper.appendChild(svg);
+              return wrapper;
+          }
+      
+          function createSource(platform) {
+              if (!platform) return null;
+              return createElement('span', `source ${platform}`);
+          }
+      
+          // ==========================================
+          // CONTENT IMAGE / GIF
+          // Cria imagens anexadas às mensagens.
+          // ==========================================
+      
+          function createContentImage(src, alt = 'Chat image') {
+              if (!isSafeImageURL(src)) return null;
+      
+              const wrapper = createElement('div', 'content-media');
+              const image = createElement('img', 'content-image');
+      
+              image.src = src;
+              image.alt = alt;
+              image.loading = 'eager';
+              image.decoding = 'async';
+              image.onerror = () => wrapper.remove();
+      
+              wrapper.appendChild(image);
+      
+              return { wrapper, image };
+          }
+      
+          // ==========================================
+          // MESSAGE REMOVE
+          // Remove mensagens e cancela seus timers.
+          // ==========================================
+      
+          function removeMessage(messageElement) {
+              if (!messageElement) return;
+      
+              const timeout = state.messageTimers.get(messageElement);
+      
+              if (timeout) clearTimeout(timeout);
+      
+              state.messageTimers.delete(messageElement);
+              messageElement.remove();
+          }
+      
+          // ==========================================
+          // MESSAGE VALIDATION
+          // Filtra mensagens inválidas, doações e comandos.
+          // ==========================================
+      
+          function isValidMessage(data) {
+              if (!data) return false;
+      
+              const hasText = Boolean(data.chatmessage);
+              const hasImage = Boolean(data.contentimg);
+      
+              if (!data.chatname || (!hasText && !hasImage)) return false;
+              if (data.hasDonation || data.donation) return false;
+      
+              if (CONFIG.hideCommands && hasText && safeText(data.chatmessage).startsWith('!')) {
+                  return false;
+              }
+      
+              return true;
+          }
+      
+          // ==========================================
+          // STRICT MODE
+          // Evita mensagens idênticas do mesmo usuário nas últimas 10 mensagens aceitas.
+          // Considera texto, emojis e imagens; mensagens diferentes continuam permitidas.
+          // ==========================================
+      
+          function normalizeMessageContent(data) {
+              const text = safeText(data.chatmessage)
+                  .trim()
+                  .replace(/\s+/g, ' ')
+                  .toLowerCase();
+      
+              const image = safeText(data.contentimg).trim();
+      
+              return `text:${text}|image:${image}`;
+          }
+      
+          function getUserIdentity(data) {
+              const userID = data.userid || data.userId || data.chatid || data.chatId || data.uid;
+              const identity = userID ? safeText(userID) : safeText(data.chatname).trim().toLowerCase();
+              const platform = safeText(data.type).toLowerCase();
+      
+              return `${platform}:${identity}`;
+          }
+      
+          function shouldDisplayMessage(data) {
+              if (!CONFIG.strictMode) return true;
+      
+              const signature = `${getUserIdentity(data)}|${normalizeMessageContent(data)}`;
+      
+              // Repetições dentro da janela são descartadas sem entrar no histórico.
+              if (state.recentMessages.includes(signature)) return false;
+      
+              state.recentMessages.push(signature);
+      
+              if (state.recentMessages.length > CONFIG.strictModeWindow) {
+                  state.recentMessages.shift();
+              }
+      
+              return true;
+          }
+      
+          // ==========================================
+          // MESSAGE ELEMENT CREATION
+          // Cria a estrutura a partir do template HTML.
+          // ==========================================
+      
+          function createMessageElement() {
+              const fragment = DOM.templates.message.content.cloneNode(true);
+      
+              const elements = {
+                  messageElement: fragment.querySelector('.chat'),
+                  usernameElement: fragment.querySelector('.chat-user-name'),
+                  badgesContainer: fragment.querySelector('.chat-user-badges'),
+                  messageContent: fragment.querySelector('.chat-message-content')
+              };
+      
+              if (Object.values(elements).some(element => !element)) {
+                  console.error('[Chat Overlay] O template de mensagem está incompleto.');
+                  return null;
+              }
+      
+              return elements;
+          }
+      
+          // ==========================================
+          // USER COLOR
+          // Aplica a cor personalizada do usuário.
+          // ==========================================
+      
+          function getUserColor(data) {
+              return data.nameColor || data.chatnameColor || data.textColor || data.color || '#030712';
+          }
+      
+          function applyUserColor(element, color) {
+              if (!element || !color) return;
+      
+              const normalizedColor = normalizeColor(color);
+              if (!normalizedColor) return;
+      
+              element.style.setProperty('--color', normalizedColor, 'important');
+              element.classList.toggle('dark-text', isDarkColor(normalizedColor));
+          }
+      
+          // ==========================================
+          // SOURCE
+          // Identifica visualmente a plataforma de origem.
+          // ==========================================
+      
+          function renderSource(container, platform) {
+              const source = createSource(platform);
+              if (source) container.appendChild(source);
+          }
+      
+          // ==========================================
+          // BADGES RENDERING
+          // Exibe os badges respeitando o limite configurado.
+          // ==========================================
+      
+          function renderBadges(container, badges) {
+              if (!Array.isArray(badges)) return;
+      
+              for (const badge of badges.slice(0, CONFIG.maxBadges)) {
+                  let badgeElement = null;
+      
+                  if (isObject(badge)) {
+                      if (badge.type === 'img' && badge.src) {
+                          badgeElement = createBadge(badge.src);
+                      } else if (badge.type === 'svg' && badge.html) {
+                          badgeElement = createSVGbadge(badge.html);
+                      }
+                  } else {
+                      badgeElement = createBadge(badge);
+                  }
+      
+                  if (badgeElement) container.appendChild(badgeElement);
+              }
+          }
+      
+          // ==========================================
+          // MESSAGE CONTENT
+          // Renderiza texto, links, menções e imagens.
+          // ==========================================
+      
+          function renderMessageContent(content, data) {
+              const { chatmessage, contentimg, meta } = data;
+      
+              if (chatmessage) {
+                  content.appendChild(formatMessageText(chatmessage));
+              }
+      
+              if (contentimg) {
+                  const image = createContentImage(contentimg, meta?.gifLabel || 'Chat image');
+      
+                  if (image) {
+                      content.appendChild(image.wrapper);
+                      return image.image;
+                  }
+              }
+      
+              return null;
+          }
+      
+          // ==========================================
+          // MESSAGE INSERTION
+          // Insere mensagens na ordem normal ou invertida.
+          // ==========================================
+      
+          function insertMessage(messageElement) {
+              if (CONFIG.reversed) {
+                  const firstMessage = DOM.container.querySelector('.chat');
+      
+                  if (firstMessage) {
+                      DOM.container.insertBefore(messageElement, firstMessage);
+                  } else {
+                      DOM.container.appendChild(messageElement);
+                  }
+      
+                  return;
+              }
+      
+              DOM.container.appendChild(messageElement);
+          }
+      
+          // ==========================================
+          // MESSAGE LIMIT
+          // Mantém somente a quantidade de mensagens configurada.
+          // Remove sempre as mensagens mais antigas.
+          // ==========================================
+      
+          function enforceMessageLimit() {
+              if (!Number.isFinite(CONFIG.maxMessages)) return;
+      
+              const messages = DOM.container.querySelectorAll('.chat');
+      
+              while (messages.length > CONFIG.maxMessages) {
+                  const oldestMessage = CONFIG.reversed
+                      ? messages[messages.length - 1]
+                      : messages[0];
+      
+                  if (!oldestMessage) break;
+      
+                  removeMessage(oldestMessage);
+              }
+          }
+      
+          // ==========================================
+          // AUTO REMOVE
+          // Agenda a remoção automática de cada mensagem.
+          // ==========================================
+      
+          function scheduleMessageRemoval(messageElement) {
+              const timeout = setTimeout(() => removeMessage(messageElement), CONFIG.messageDuration + 250);
+              state.messageTimers.set(messageElement, timeout);
+          }
+      
+          // ==========================================
+          // MESSAGE CREATION
+          // Monta, insere, anima e agenda a remoção da mensagem.
+          // ==========================================
+      
+          async function addMessageToOverlay(data) {
+              if (!isValidMessage(data) || CONFIG.maxMessages === 0) return;
+      
+              const elements = createMessageElement();
+              if (!elements) return;
+      
+              if (!shouldDisplayMessage(data)) return;
+      
+              const { messageElement, usernameElement, badgesContainer, messageContent } = elements;
+              const { chatname, type, chatbadges, mid } = data;
+      
+              // Identificador interno único; o ID original fica disponível em data-source-id.
+              messageElement.id = `chat-${Date.now()}-${++state.messageSequence}`;
+              if (mid) messageElement.dataset.sourceId = safeText(mid);
+      
+              messageElement.dataset.platform = type || '';
+              messageElement.dataset.from = chatname;
+              messageElement.classList.toggle('dark', CONFIG.darkMode);
+      
+              usernameElement.textContent = chatname;
+              usernameElement.classList.toggle('own', CONFIG.useUserColor);
+      
+              if (CONFIG.useUserColor) {
+                  applyUserColor(usernameElement, getUserColor(data));
+              }
+      
+              renderSource(badgesContainer, type);
+              renderBadges(badgesContainer, chatbadges);
+      
+              const contentImage = renderMessageContent(messageContent, data);
+      
+              insertMessage(messageElement);
+              void messageElement.offsetWidth;
+      
+              if (contentImage) await waitForImageLoad(contentImage);
+              if (!messageElement.isConnected) return;
+      
+              DOM.container.scrollTo({
+                  top: DOM.container.scrollHeight,
+                  behavior: 'smooth'
+              });
+      
+              await nextFrame();
+              if (!messageElement.isConnected) return;
+      
+              messageElement.style.setProperty('max-height', `${getTrueHeight(messageElement)}px`, 'important');
+              messageElement.style.setProperty('animation-delay', `0s, ${CONFIG.messageDuration}ms`);
+      
+              scheduleMessageRemoval(messageElement);
+              enforceMessageLimit();
+          }
+      
+          // ==========================================
+          // IFRAME BRIDGE
+          // Recebe mensagens do Social Stream Ninja via iframe.
+          // ==========================================
+      
+          function createBridgeIframe() {
+              const iframe = document.createElement('iframe');
+      
+              iframe.src = CONFIG.featuredMode
+                  ? `https://vdo.socialstream.ninja/?ln&password=${CONFIG.password}&salt=vdo.ninja&label=overlay&exclude=${encodeURIComponent(CONFIG.roomID)}&scene&novideo&noaudio&cleanoutput&room=${encodeURIComponent(CONFIG.roomID)}`
+                  : `https://vdo.socialstream.ninja/?ln&salt=vdo.ninja&password=${CONFIG.password}&push&label=dock&vd=0&ad=0&novideo&noaudio&autostart&cleanoutput&room=${encodeURIComponent(CONFIG.roomID)}`;
+      
+              iframe.allow = 'midi;geolocation;microphone;';
+              iframe.style.cssText = 'width:0;height:0;position:fixed;left:-100px;top:-100px;border:0;pointer-events:none;';
+      
+              document.body.appendChild(iframe);
+              state.iframe = iframe;
+      
+              state.iframeMessageHandler = ({ source, data }) => {
+                  if (source !== iframe.contentWindow) return;
+      
+                  const overlayData = data?.dataReceived?.overlayNinja;
+                  if (overlayData) addMessageToOverlay(overlayData);
+              };
+      
+              window.addEventListener('message', state.iframeMessageHandler);
+      
+              return iframe;
+          }
+      
+          // ==========================================
+          // WEBSOCKET RECONNECTION
+          // Controla tentativas e evita conexões duplicadas.
+          // ==========================================
+      
+          function scheduleSocketReconnect() {
+              if (!CONFIG.useSocket || !state.shouldReconnect || state.reconnectTimer) return;
+      
+              state.reconnectAttempts++;
+      
+              const delay = Math.min(100 * state.reconnectAttempts, 5000);
+      
+              state.reconnectTimer = setTimeout(() => {
+                  state.reconnectTimer = null;
+                  connectSocket();
+              }, delay);
+          }
+      
+          // ==========================================
+          // WEBSOCKET
+          // Recebe mensagens diretamente pelo servidor configurado.
+          // ==========================================
+      
+          function connectSocket() {
+              if (!CONFIG.useSocket || !state.shouldReconnect) return;
+      
+              if (state.socket && (
+                  state.socket.readyState === WebSocket.OPEN ||
+                  state.socket.readyState === WebSocket.CONNECTING
+              )) {
+                  return;
+              }
+      
+              if (state.reconnectTimer) {
+                  clearTimeout(state.reconnectTimer);
+                  state.reconnectTimer = null;
+              }
+      
+              let socket;
+      
+              try {
+                  socket = new WebSocket(CONFIG.serverURL);
+              } catch (error) {
+                  console.error('[WebSocket] Falha ao criar conexão:', error);
+                  scheduleSocketReconnect();
+                  return;
+              }
+      
+              state.socket = socket;
+      
+              socket.onopen = () => {
+                  if (state.socket !== socket) return;
+      
+                  state.reconnectAttempts = 0;
+      
+                  socket.send(JSON.stringify({
+                      join: CONFIG.roomID,
+                      out: 3,
+                      in: 4
+                  }));
+              };
+      
+              socket.onmessage = ({ data }) => {
+                  if (!data || state.socket !== socket) return;
+      
+                  try {
+                      const parsed = JSON.parse(data);
+                      if (parsed) addMessageToOverlay(parsed);
+                  } catch (error) {
+                      console.error('[WebSocket] Parse error:', error, data);
+                  }
+              };
+      
+              socket.onerror = error => {
+                  if (state.socket === socket) {
+                      console.error('[WebSocket] Error:', error);
+                  }
+              };
+      
+              socket.onclose = () => {
+                  if (state.socket !== socket) return;
+      
+                  state.socket = null;
+                  scheduleSocketReconnect();
+              };
+          }
+      
+          // ==========================================
+          // VISIBILITY RECOVERY
+          // Tenta recuperar a conexão quando a aba volta a ficar visível.
+          // ==========================================
+      
+          state.visibilityHandler = () => {
+              if (document.visibilityState !== 'visible' || !CONFIG.useSocket) return;
+      
+              if (state.socket && (
+                  state.socket.readyState === WebSocket.OPEN ||
+                  state.socket.readyState === WebSocket.CONNECTING
+              )) {
+                  return;
+              }
+      
+              if (state.reconnectTimer) {
+                  clearTimeout(state.reconnectTimer);
+                  state.reconnectTimer = null;
+              }
+      
+              connectSocket();
+          };
+      
+          document.addEventListener('visibilitychange', state.visibilityHandler);
+      
+          // ==========================================
+          // CLEANUP
+          // Cancela timers, remove eventos e encerra conexões.
+          // ==========================================
+      
+          function cleanup() {
+              state.shouldReconnect = false;
+      
+              if (state.reconnectTimer) {
+                  clearTimeout(state.reconnectTimer);
+                  state.reconnectTimer = null;
+              }
+      
+              if (state.socket) {
+                  state.socket.onclose = null;
+                  state.socket.onopen = null;
+                  state.socket.onmessage = null;
+                  state.socket.onerror = null;
+                  state.socket.close();
+                  state.socket = null;
+              }
+      
+              if (state.iframeMessageHandler) {
+                  window.removeEventListener('message', state.iframeMessageHandler);
+              }
+      
+              if (state.visibilityHandler) {
+                  document.removeEventListener('visibilitychange', state.visibilityHandler);
+              }
+      
+              if (state.iframe) {
+                  state.iframe.remove();
+                  state.iframe = null;
+              }
+      
+              // Os timers individuais são cancelados quando suas mensagens são removidas.
+              DOM.container.querySelectorAll('.chat').forEach(removeMessage);
+          }
+      
+          window.addEventListener('beforeunload', cleanup, { once: true });
+      
+          // ==========================================
+          // INIT
+          // Inicializa os canais de recebimento.
+          // ==========================================
+      
+          createBridgeIframe();
+          connectSocket();
+      
+      })();
     </script>
 
 </body>
