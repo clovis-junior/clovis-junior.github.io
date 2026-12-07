@@ -203,9 +203,9 @@
         }
         
         /* =========================================================
-           ARROBA DO IDENTIFICADOR
+           IDENTIFICADOR
         ========================================================= */
-        .social > .social-handle .at {
+        .social > .social-handle .prefix {
             display: inline;
             margin-right: 4px;
             font-size: 80%;
@@ -543,14 +543,16 @@
         
                 handle.classList.add("social-handle");
         
-                if (social.handle.startsWith("@")) {
-                    const at = document.createElement("i");
-        
-                    at.classList.add("at");
-                    at.textContent = "@";
-        
+               const prefix = social.handle.charAt(0);
+
+                if (prefix === "@" || prefix === "/") {
+                    const element = document.createElement("i");
+                
+                    element.classList.add("prefix");
+                    element.textContent = prefix;
+                
                     handle.append(
-                        at,
+                        element,
                         document.createTextNode(social.handle.slice(1))
                     );
                 } else {
