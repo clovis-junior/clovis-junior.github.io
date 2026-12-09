@@ -80,15 +80,18 @@
            CONTAINER PRINCIPAL
         ========================================================= */
         #social-container {
+            width: 100vw;
+            height: 100vh;
             display: flex;
             flex-direction: row;
             flex-wrap: nowrap;
             align-items: center;
             justify-content: center;
             gap: 2rem;
-        
-            width: 100vw;
-            height: 100vh;
+        }
+
+        .social-base {
+            width: 100%;
         }
         
         /* =========================================================
@@ -100,8 +103,7 @@
             flex-wrap: nowrap;
             align-items: center;
             justify-content: center;
-            flex: 0 0 var(--base-width);
-            width: var(--base-width);
+            min-width: var(--base-width);
             padding: 1rem 2rem;
             overflow: hidden;
         }
@@ -110,13 +112,13 @@
            ELEMENTO SOCIAL
         ========================================================= */
         .social {
+            width: 100%;
             display: flex;
             flex-direction: row;
             flex-wrap: nowrap;
             align-items: center;
             justify-content: center;
             gap: 2rem;
-            width: 100%;
         }
         
         /* =========================================================
@@ -124,7 +126,7 @@
         ========================================================= */
         .social > .social-icon {
             display: block;
-            flex: 0 0 var(--brand-size);
+            flex: 1 0 var(--brand-size);
             width: var(--brand-size);
             min-width: 0;
             max-width: var(--brand-size);
@@ -192,14 +194,18 @@
            IDENTIFICADOR DA REDE
         ========================================================= */
         .social > .social-handle {
+            flex: 2 0;
             display: block;
             min-width: 0;
+            overflow: hidden;
+            white-space: nowrap;
             letter-spacing: var(--social-letter-spacing);
             font-family: var(--social-font-family);
             font-weight: var(--social-font-weight);
             font-size: var(--social-font-size);
             color: var(--social-text-color);
-            white-space: nowrap;
+            text-overflow: ellipsis;
+            text-align: center;
         }
         
         /* =========================================================
