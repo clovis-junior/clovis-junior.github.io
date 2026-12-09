@@ -240,32 +240,11 @@
         </div>
     </template>
 
-    <script type="text/javascript">
+    <script>
         (() => {
             'use strict';
 
-            /*
-             * ================================================================
-             * SOCIAL STREAM NINJA - VIEWS OVERLAY
-             * ================================================================
-             *
-             * Responsabilidades:
-             * 1. Conectar ao Social Stream Ninja.
-             * 2. Receber atualizações de viewers.
-             * 3. Identificar e registrar plataformas.
-             * 4. Manter contagens individuais.
-             * 5. Calcular o total de viewers.
-             * 6. Renderizar e animar os contadores.
-             * 7. Reconectar WebSockets automaticamente.
-             * 8. Disponibilizar logs para debug.
-             *
-             * ================================================================
-             */
-
-            // ================================================================
             // DOM
-            // ================================================================
-
             const container = document.getElementById('platform_container');
             const template = document.getElementById('platform-template');
 
@@ -274,59 +253,36 @@
                 return;
             }
 
-            // ================================================================
-            // URL PARAMETERS
-            // ================================================================
+            // URL params: nomes são comparados sem diferenciar maiúsculas/minúsculas.
+            const urlParams = new URLSearchParams(window.location.search);
+            const getParam = name => {
+                for (const [key, value] of urlParams) {
+                    if (key.toLowerCase() === name.toLowerCase()) return value;
+                }
+                return null;
+            };
+            const hasParam = name => [...urlParams.keys()].some(key => key.toLowerCase() === name.toLowerCase());
 
-            const params = new URLSearchParams(window.location.search);
-
-            // ================================================================
-            // LOGGING
-            // ================================================================
-
-            const DEBUG = params.has('debug');
+            // Logging
+            const DEBUG = hasParam('debug');
             const LOG_PREFIX = '[VIEWS]';
+            const log = (...args) => console.log(LOG_PREFIX, ...args);
+            const debug = (...args) => { if (DEBUG) console.debug(`${LOG_PREFIX}[DEBUG]`, ...args); };
+            const success = (...args) => console.log(`${LOG_PREFIX}[OK]`, ...args);
+            const warn = (...args) => console.warn(`${LOG_PREFIX}[WARN]`, ...args);
+            const error = (...args) => console.error(`${LOG_PREFIX}[ERROR]`, ...args);
 
-            function log(...args) {
-                console.log(LOG_PREFIX, ...args);
-            }
-
-            function debug(...args) {
-                if (DEBUG) console.debug(`${LOG_PREFIX}[DEBUG]`, ...args);
-            }
-
-            function success(...args) {
-                console.log(`${LOG_PREFIX}[OK]`, ...args);
-            }
-
-            function warn(...args) {
-                console.warn(`${LOG_PREFIX}[WARN]`, ...args);
-            }
-
-            function error(...args) {
-                console.error(`${LOG_PREFIX}[ERROR]`, ...args);
-            }
-
-            // ================================================================
-            // CONFIGURATION
-            // ================================================================
-
+            // Configuração
             const CONFIG = {
-                session: params.get('session') || '',
-                password: params.get('password') || 'false',
-                lanOnly: params.has('lanonly'),
-                hideTotal: params.has('hidetotal'),
+                session: getParam('session') || '',
+                password: getParam('password') || 'false',
+                lanOnly: hasParam('lanonly'),
+                hideTotal: hasParam('hidetotal'),
                 debug: DEBUG,
-                hasServerMode:
-                    params.has('server') ||
-                    params.has('server2') ||
-                    params.has('server3')
+                hasServerMode: ['server', 'server2', 'server3'].some(hasParam)
             };
 
-            // ================================================================
             // ICON CONFIGURATION
-            // ================================================================
-
             const ICONS_URL = 'https://clovis-junior.github.io/icons.svg';
 
             const AVAILABLE_ICONS = new Set([
@@ -345,10 +301,7 @@
 
             const ICON_VIEWBOX = '0 0 32 32';
 
-            // ================================================================
             // STATE
-            // ================================================================
-
             const configuredPlatforms = [];
             const configuredPlatformSet = new Set();
 
@@ -367,9 +320,7 @@
             let sequence = 0;
             let renderedOrder = '';
 
-            // ================================================================
             // ANIMATION SETTINGS
-            // ================================================================
 
             const ANIMATION_CONFIG = {
                 interval: 25,
@@ -378,9 +329,7 @@
                 popDuration: 400
             };
 
-            // ================================================================
             // HELPERS
-            // ================================================================
 
             function isPlainObject(value) {
                 return Object.prototype.toString.call(value) === '[object Object]';
@@ -433,10 +382,7 @@
                     .replace(/^_+|_+$/g, '');
             }
 
-            // ================================================================
             // PLATFORM NORMALIZATION
-            // ================================================================
-
             function normalizePlatformName(platform) {
                 if (platform === null || platform === undefined) return '';
 
@@ -508,10 +454,7 @@
                 return fallback;
             }
 
-            // ================================================================
             // PLATFORM REGISTRATION
-            // ================================================================
-
             function registerPlatform(platform, { configured = false } = {}) {
                 const normalized = normalizePlatformName(platform);
 
@@ -537,12 +480,9 @@
                 return true;
             }
 
-            // ================================================================
             // INITIAL PLATFORMS
-            // ================================================================
-
             function registerInitialPlatforms() {
-                const raw = params.get('platforms');
+                const raw = getParam('platforms');
 
                 if (!raw) {
                     debug('Nenhuma plataforma definida por ?platforms.');
@@ -559,9 +499,7 @@
                 log('Plataformas configuradas pela URL:', [...configuredPlatforms]);
             }
 
-            // ================================================================
             // PLATFORM DISCOVERY
-            // ================================================================
 
             function registerPlatformsFromPayload(data) {
                 if (!data) return;
@@ -582,10 +520,7 @@
                 }
             }
 
-            // ================================================================
             // ENTRY STATE
-            // ================================================================
-
             function setEntry({ id, platform, value, label, order }) {
                 if (!id) return;
 
@@ -611,10 +546,7 @@
                 debug('Nova entrada:', id);
             }
 
-            // ================================================================
             // ICON CREATION
-            // ================================================================
-
             function createPlatformIcon(iconElement, platform) {
                 if (!iconElement) return;
 
@@ -648,10 +580,7 @@
                 iconElement.appendChild(svg);
             }
 
-            // ================================================================
             // DOM CREATION
-            // ================================================================
-
             function createPlatformElement(entry) {
                 const fragment = template.content.cloneNode(true);
 
@@ -688,12 +617,9 @@
                 return element;
             }
 
-            // ================================================================
             // DOM UPDATE
-            // ================================================================
-
             function updatePlatformElement(entry) {
-                let element = elements.get(entry.id);
+                const element = elements.get(entry.id);
 
                 if (!element) {
                     createPlatformElement(entry);
@@ -718,10 +644,7 @@
                 );
             }
 
-            // ================================================================
             // NUMBER COUNTER ANIMATION
-            // ================================================================
-
             function animateCounter(element, target) {
                 if (!element) return;
 
@@ -767,10 +690,7 @@
                 counterAnimations.set(element, timer);
             }
 
-            // ================================================================
             // VISUAL UPDATE ANIMATION
-            // ================================================================
-
             function animateUpdate(element) {
                 if (!element) return;
 
@@ -788,10 +708,7 @@
                 }, ANIMATION_CONFIG.popDuration);
             }
 
-            // ================================================================
             // RENDER
-            // ================================================================
-
             function render() {
                 const orderedEntries = [...entries.values()].sort((a, b) => {
                     if (a.order !== b.order) return a.order - b.order;
@@ -821,10 +738,7 @@
                 debug('DOM reorganizado:', nextOrder);
             }
 
-            // ================================================================
             // VIEWER STATE
-            // ================================================================
-
             function syncViewerEntries() {
                 let total = 0;
 
@@ -868,10 +782,7 @@
                 render();
             }
 
-            // ================================================================
             // SINGLE VIEWER UPDATE
-            // ================================================================
-
             function processSingleViewerUpdate(data) {
                 const platform = normalizePlatformName(
                     data.platform || data.type || ''
@@ -898,10 +809,7 @@
                 syncViewerEntries();
             }
 
-            // ================================================================
             // VIEWER SNAPSHOT
-            // ================================================================
-
             function processViewerUpdates(data) {
                 if (!isPlainObject(data.meta)) {
                     warn('viewer_updates recebido sem meta válido:', data);
@@ -940,10 +848,7 @@
                 syncViewerEntries();
             }
 
-            // ================================================================
             // PAYLOAD PROCESSING
-            // ================================================================
-
             function processPayload(payload) {
                 if (!payload || typeof payload !== 'object') {
                     warn('Payload ignorado: não é um objeto.', payload);
@@ -981,10 +886,7 @@
                 }
             }
 
-            // ================================================================
             // INCOMING DATA
-            // ================================================================
-
             function processIncomingData(raw) {
                 if (!raw) return;
 
@@ -1009,9 +911,7 @@
                 debug('Mensagem recebida sem payload reconhecido:', raw);
             }
 
-            // ================================================================
             // IFRAME TRANSPORT
-            // ================================================================
 
             function connectIframe() {
                 if (!CONFIG.session) {
@@ -1061,10 +961,7 @@
                 });
             }
 
-            // ================================================================
             // WEBSOCKET TRANSPORT
-            // ================================================================
-
             function connectSocket({ url, roomId, out, inChannel, name }) {
                 if (!url || !roomId) {
                     warn('WebSocket não iniciado: URL ou room ausente.', {
@@ -1194,10 +1091,7 @@
                 connect();
             }
 
-            // ================================================================
             // SERVER MODES
-            // ================================================================
-
             function connectServerModes() {
                 if (!CONFIG.session) {
                     warn('Nenhuma session definida. WebSocket não será conectado.');
@@ -1211,11 +1105,11 @@
                     return;
                 }
 
-                if (params.has('server')) {
-                    const customServer = params.get('server');
+                if (hasParam('server')) {
+                    const customServer = getParam('server');
 
                     const url = customServer || (
-                        params.has('localserver')
+                        hasParam('localserver')
                             ? 'ws://127.0.0.1:3000'
                             : 'wss://io.socialstream.ninja/api'
                     );
@@ -1230,9 +1124,9 @@
                 }
 
                 ['server2', 'server3'].forEach(parameter => {
-                    if (!params.has(parameter)) return;
+                    if (!hasParam(parameter)) return;
 
-                    const customServer = params.get(parameter);
+                    const customServer = getParam(parameter);
                     const url = customServer || 'wss://io.socialstream.ninja/extension';
 
                     connectSocket({
@@ -1245,9 +1139,7 @@
                 });
             }
 
-            // ================================================================
             // POSTMESSAGE / IFRAME LISTENER
-            // ================================================================
 
             window.addEventListener('message', event => {
                 if (!iframe || event.source !== iframe.contentWindow) return;
@@ -1263,9 +1155,7 @@
                 }
             });
 
-            // ================================================================
             // CLEANUP
-            // ================================================================
 
             window.addEventListener('beforeunload', () => {
                 log('Encerrando conexões...');
@@ -1294,10 +1184,7 @@
                 });
             });
 
-            // ================================================================
             // DEBUG INFORMATION
-            // ================================================================
-
             function logConfiguration() {
                 console.groupCollapsed(`${LOG_PREFIX} configuração`);
 
@@ -1316,10 +1203,7 @@
                 console.groupEnd();
             }
 
-            // ================================================================
             // INITIALIZATION
-            // ================================================================
-
             function initialize() {
                 console.group(`${LOG_PREFIX} inicialização`);
 
@@ -1350,13 +1234,9 @@
                 console.groupEnd();
             }
 
-            // ================================================================
             // START
-            // ================================================================
-
-            initialize();
-
-        })();
+            initialize()
+        })()
     </script>
 </body>
 </html>
