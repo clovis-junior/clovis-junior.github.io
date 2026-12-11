@@ -1,0 +1,209 @@
+@charset "UTF-8";
+
+/* ================================================================
+    RESET
+================================================================ */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+* {
+    outline: 0;
+    border: 0;
+    font-family: inherit;
+}
+
+/* ================================================================
+    CONFIGURATION
+================================================================ */
+:root {
+    --font-family: 'Noto Sans', sans-serif;
+    --font-weight: 900;
+    --font-color: #e8f2fa;
+
+    --size: clamp(32px, 5vw, 56px);
+    --icon-gap: 16px;
+    --platform-gap: 32px;
+
+    --brand-discord: #5865f2;
+    --brand-facebook: #005fed;
+    --brand-instagram: #e4405f;
+    --brand-kick: #00e701;
+    --brand-rumble: #85c742;
+    --brand-tiktok: #2af0ea;
+    --brand-twitch: #6441a5;
+    --brand-x: #000000;
+    --brand-youtube: #f80231;
+    --brand-youtubeshorts: #f80231;
+}
+
+/* ================================================================
+    PAGE
+================================================================ */
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    text-rendering: optimizeLegibility;
+}
+
+/* ================================================================
+    PLATFORM CONTAINER
+================================================================ */
+#platform_container {
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-wrap: wrap;
+    flex-direction: row;
+    justify-content: space-evenly;
+    align-content: center;
+    align-items: center;
+    gap: var(--platform-gap);
+    overflow: hidden;
+    padding: 8px;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(180deg, white 20%, white 80%, transparent 100%);
+    mask-image: linear-gradient(180deg, white 20%, white 80%, transparent 100%);
+}
+
+/* ================================================================
+    PLATFORM
+================================================================ */
+
+.platform {
+    flex: 0 1 auto;
+    display: flex;
+    flex-wrap: nowrap;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: var(--icon-gap);
+    min-width: 0;
+    animation: fadeIn 360ms linear backwards;
+}
+
+/* ================================================================
+    ICONS
+================================================================ */
+.icon {
+    width: var(--size);
+    height: var(--size);
+    flex: 0 0 var(--size);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    color: var(--font-color);
+}
+
+.icon[hidden] {
+    display: none;
+}
+
+.icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    fill: currentColor;
+}
+
+.icon svg use {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+
+/* ================================================================
+    PLATFORM COLORS
+================================================================ */
+.icon.discord {
+    color: var(--brand-discord);
+}
+
+.icon.facebook {
+    color: var(--brand-facebook);
+}
+
+.icon.instagram {
+    color: var(--brand-instagram);
+}
+
+.icon.kick {
+    color: var(--brand-kick);
+}
+
+.icon.rumble {
+    color: var(--brand-rumble);
+}
+
+.icon.tiktok {
+    color: var(--brand-tiktok);
+}
+
+.icon.twitch {
+    color: var(--brand-twitch);
+}
+
+.icon.x {
+    color: var(--brand-x);
+}
+
+.icon.youtube {
+    color: var(--brand-youtube);
+}
+
+.icon.youtube-shorts {
+    color: var(--brand-youtubeshorts);
+}
+
+/* ================================================================
+    VIEWER COUNTER
+================================================================ */
+.views {
+    display: inline-block;
+    overflow: hidden;
+    white-space: nowrap;
+    letter-spacing: 2px;
+    line-height: 1;
+    font-family: var(--font-family);
+    font-weight: var(--font-weight);
+    font-size: calc(var(--size) * .85);
+    color: var(--font-color);
+    text-align: center;
+    text-overflow: ellipsis;
+    transition: color 300ms ease;
+}
+
+/* ================================================================
+    COUNTER UPDATE ANIMATION
+================================================================ */
+.views.animate-pop {
+    animation: counter-pop 400ms ease;
+}
+
+@keyframes counter-pop {
+    0% {
+        transform: scale(1);
+    }
+
+    35% {
+        transform: scale(1.16);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
