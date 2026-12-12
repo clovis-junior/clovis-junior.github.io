@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSN Alert Overlay</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@300;400;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+<style>
+/*
+  SSN ALERT OVERLAY — CUSTOM CSS
+  Personalize a aparência visual exclusivamente por aqui.
+  Parâmetros da URL controlam apenas comportamento, conexão e filtros.
+
+  Chroma key mantido em #00FF00 por padrão.
+  Estética baseada no CSS de referência com variáveis customizáveis.
+
+  Variáveis de imagem suportadas:
+  --alert-image: none | url("...")
+  --alert-image-position: left | right | top | bottom | behind
+  --alert-image-size: tamanho da imagem (ex: 104px, 140px)
+  --alert-image-fit: cover | contain | fill | none | scale-down
+  --alert-image-gap: espaçamento entre imagem e texto (ex: 18px)
+  --alert-image-padding: respiro interno ao redor da imagem (ex: 0px, 6px)
+  --alert-image-overlay: camada de escurecimento/gradiente (usada especialmente em 'behind')
+*/
+:root {
+  /* Chroma key padrão para OBS */
+  --alert-chroma-bg: #00FF00;
+
+  /* Variáveis inspiradas no CSS de referência */
+  --background-color: #f9fafb;
+  --message-background-color: #cbd5e1;
+  --message-text-color: #030712;
+  --message-letter-spacing: 1px;
+  --message-font-family: 'Noto Sans', system-ui, sans-serif;
+  --message-font-weight: 600;
+  --message-font-size: 22px;
+  --alert-border-color: #64748b;
+  --alert-accent: #2c4b7d;
+  --alert-radius: 10px;
+  --alert-padding: 15px 20px;
+  --alert-gap: 6px;
+  --alert-max-width: 780px;
+  --alert-title-size: calc(var(--message-font-size) * 1.1);
+  --alert-message-size: var(--message-font-size);
+  --alert-meta-size: 14px;
+  --alert-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  --alert-text-shadow: none;
+
+  /* Configuração da imagem via CSS */
+  --alert-image: none;
+  --alert-image-position: left;
+  --alert-image-size: 104px;
+  --alert-image-fit: cover;
+  --alert-image-gap: 16px;
+  --alert-image-padding: 0px;
+  --alert-image-overlay: linear-gradient(180deg, rgba(14, 14, 16, 0.45) 0%, rgba(14, 14, 16, 0.78) 100%);
+}
+
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+* {
+  outline: 0;
+  border: none;
+  font-family: inherit;
+  font-size: 100%;
+  background: 0 0;
+  vertical-align: baseline;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--alert-chroma-bg, #00FF00);
+}
+
+body {
+  display: grid;
+  place-items: center;
+  font-family: var(--message-font-family);
+  color: var(--message-text-color);
+  text-rendering: optimizeLegibility;
+}
+
+#alert-container {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.alert {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, var(--alert-max-width));
+  padding: var(--alert-padding);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--alert-gap);
+  text-align: left;
+  letter-spacing: var(--message-letter-spacing);
+  background-color: var(--background-color);
+  color: var(--message-text-color);
+  border: 2px solid var(--alert-border-color);
+  border-radius: 0 var(--alert-radius) var(--alert-radius) var(--alert-radius);
+  box-shadow: var(--alert-shadow);
+  text-shadow: var(--alert-text-shadow);
+  /* Garante estabilidade visual durante animações do Animate.css */
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+/* Tema escuro opcional via classe .dark em .alert */
+.alert.dark {
+  --background-color: #0e0e10;
+  --message-background-color: #0e0e10;
+  --message-text-color: #f9fafb;
+}
+
+.alert[hidden] {
+  display: none !important;
+}
+
+.alert-content {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--alert-gap);
+}
+
+/* Mensagem base / anúncio principal (recebe animação de escrita quando ativa) */
+.alert-title {
+  color: var(--alert-accent);
+  font-size: var(--alert-title-size);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: calc(var(--message-letter-spacing) * 1.4);
+  overflow-wrap: break-word;
+}
+
+.alert.dark .alert-title {
+  color: #f9fafb;
+}
+
+.alert-title:empty {
+  display: none;
+}
+
+/* Mensagem complementar deixada pelo usuário (sem animação de escrita) */
+.alert-message {
+  color: var(--message-text-color);
+  background-color: var(--message-background-color);
+  padding: 10px 14px;
+  border-radius: calc(var(--alert-radius) * 0.8);
+  font-size: var(--alert-message-size);
+  font-weight: var(--message-font-weight);
+  line-height: calc(var(--message-font-size) * 1.33);
+  overflow-wrap: break-word;
+}
+
+.alert-message:empty {
+  display: none;
+}
+
+.alert-meta {
+  font-size: var(--alert-meta-size);
+  color: var(--message-text-color);
+  letter-spacing: var(--message-letter-spacing);
+  opacity: 0.85;
+}
+
+.alert-meta:empty {
+  display: none;
+}
+
+/* Camada de imagem configurável — mantida íntegra para não sumir em animações */
+.alert-media {
+  display: none;
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  padding: var(--alert-image-padding);
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.alert-media-img {
+  display: block;
+  width: var(--alert-image-size);
+  height: var(--alert-image-size);
+  background-image: var(--alert-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: var(--alert-image-fit);
+  border-radius: calc(var(--alert-radius) * 0.8);
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.alert.has-image .alert-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Posições suportadas: left, right, top, bottom, behind */
+.alert.has-image[data-image-position="left"] {
+  flex-direction: row;
+  gap: var(--alert-image-gap);
+  text-align: left;
+}
+
+.alert.has-image[data-image-position="left"] .alert-content {
+  align-items: flex-start;
+  width: auto;
+}
+
+.alert.has-image[data-image-position="right"] {
+  flex-direction: row-reverse;
+  gap: var(--alert-image-gap);
+  text-align: left;
+}
+
+.alert.has-image[data-image-position="right"] .alert-content {
+  align-items: flex-start;
+  width: auto;
+}
+
+.alert.has-image[data-image-position="top"] {
+  flex-direction: column;
+  gap: var(--alert-image-gap);
+}
+
+.alert.has-image[data-image-position="bottom"] {
+  flex-direction: column-reverse;
+  gap: var(--alert-image-gap);
+}
+
+.alert.has-image[data-image-position="behind"] {
+  flex-direction: column;
+}
+
+.alert.has-image[data-image-position="behind"] .alert-media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+
+.alert.has-image[data-image-position="behind"] .alert-media-img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.alert.has-image[data-image-position="behind"] .alert-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--alert-image-overlay);
+  pointer-events: none;
+}
+
+.alert.has-image[data-image-position="behind"] .alert-content {
+  position: relative;
+  z-index: 2;
+}
+</style>
+</head>
+<body>
+<main id="alert-container" aria-live="polite" aria-atomic="true">
+  <section class="alert" id="alert" data-image-position="left" hidden>
+    <div class="alert-media" id="alert-media" aria-hidden="true">
+      <div class="alert-media-img" id="alert-media-img"></div>
+    </div>
+    <div class="alert-content" id="alert-content">
+      <div class="alert-title" id="alert-title"></div>
+      <div class="alert-message" id="alert-message"></div>
+      <div class="alert-meta" id="alert-meta"></div>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const params = new URLSearchParams(location.search);
+  const getParam = (name, fallback = null) => {
+    for (const [key, value] of params.entries()) if (key.toLowerCase() === name.toLowerCase()) return value;
+    return fallback;
+  };
+  const hasParam = name => [...params.keys()].some(key => key.toLowerCase() === name.toLowerCase());
+  const isTruthyFlag = (...names) => names.some(name => {
+    if (!hasParam(name)) return false;
+    const raw = getParam(name, '');
+    if (raw === '' || raw === null) return true;
+    const norm = String(raw).trim().toLowerCase();
+    return !['0', 'false', 'off', 'no'].includes(norm);
+  });
+  const getFirstParam = (...names) => {
+    for (const name of names) {
+      if (hasParam(name)) return getParam(name, '');
+    }
+    return '';
+  };
+
+  const CONFIG = {
+    session: getParam('session', ''),
+    password: getParam('password', ''),
+    lanOnly: hasParam('lanonly') ? '&lanonly' : '',
+    debug: isTruthyFlag('debug'),
+    demo: isTruthyFlag('demo'),
+    testFollow: isTruthyFlag('testfollow'),
+    showHeader: isTruthyFlag('showheader', 'showeventheader'),
+    hideEventType: isTruthyFlag('hideeventtype', 'noeventtype'),
+    hideMessage: isTruthyFlag('hidemessage', 'nomessage'),
+    noTypewriter: isTruthyFlag('notypewriter', 'disabletypewriter'),
+    duration: Math.max(1000, Number(getParam('duration', 5000)) || 5000),
+    speed: Math.max(0, Number(getParam('speed', 35)) || 0),
+    animationIn: getParam('animationIn', 'fadeInUp'),
+    animationOut: getParam('animationOut', 'fadeOutDown'),
+    animationSpeed: getParam('animationSpeed', ''),
+    // Comma-separated URL filters. Omitted = no restriction for that dimension.
+    events: getParam('events', ''),
+    platforms: getParam('platforms', ''),
+    // Templates da mensagem base (anúncio) por tipo de evento via URL.
+    customMessages: {
+      generic: getFirstParam('msg', 'custommessage'),
+      follow: getFirstParam('msgfollow'),
+      tip: getFirstParam('msgtip', 'msgdonation'),
+      bits: getFirstParam('msgbits', 'msgcheer'),
+      kick: getFirstParam('msgkick', 'msgkicks'),
+      subscription: getFirstParam('msgsub', 'msgsubscription'),
+      'gifted-sub': getFirstParam('msggiftedsub'),
+      membership: getFirstParam('msgmembership'),
+      'super-chat': getFirstParam('msgsuperchat'),
+      stars: getFirstParam('msgstars'),
+      raid: getFirstParam('msgraid')
+    }
+  };
+
+  const DEFAULT_ANNOUNCEMENTS = {
+    follow: '${user} segue o canal',
+    tip: '${user} enviou uma tip',
+    bits: '${user} mandou bits',
+    kick: '${user} mandou kicks',
+    subscription: '${user} assinou o canal',
+    'gifted-sub': '${user} presenteou inscrições',
+    membership: '${user} virou membro',
+    'super-chat': '${user} enviou um Super Chat',
+    stars: '${user} enviou estrelas',
+    raid: '${user} fez uma raid'
+  };
+
+  const $ = id => document.getElementById(id);
+  const alertEl = $('alert');
+  const titleEl = $('alert-title');
+  const messageEl = $('alert-message');
+  const metaEl = $('alert-meta');
+  const queue = [];
+  let showing = false;
+  let activeTimer = null;
+  let animTimer = null;
+  let activeAnimDone = null;
+  let appliedAnimClasses = [];
+  let ws = null;
+  let reconnectTimer = null;
+  let reconnectDelay = 1000;
+  let iframe = null;
+
+  const log = (...args) => { if (CONFIG.debug) console.log('[SSN Alert]', ...args); };
+  const clean = value => value == null ? '' : String(value).trim();
+  const normalize = value => clean(value).toLowerCase().replace(/[\s-]+/g, '_');
+
+  const VALID_IMAGE_POSITIONS = new Set(['left', 'right', 'top', 'bottom', 'behind']);
+
+  function syncImageConfig() {
+    const computed = getComputedStyle(alertEl);
+    const rawImage = clean(computed.getPropertyValue('--alert-image'));
+    const hasImage = Boolean(rawImage) && rawImage.toLowerCase() !== 'none';
+    const rawPos = normalize(computed.getPropertyValue('--alert-image-position')).replace(/_/g, '');
+    const position = VALID_IMAGE_POSITIONS.has(rawPos) ? rawPos : 'left';
+
+    alertEl.classList.toggle('has-image', hasImage);
+    alertEl.dataset.imagePosition = position;
+  }
+
+  // Allow-list: only these event families can create alerts.
+  const EVENT_RULES = [
+    { kind: 'follow', title: 'NEW FOLLOW', keys: ['new_follower','follow','follower','followed'] },
+    { kind: 'tip', title: 'NEW TIP', keys: ['tip','donation','new_donation','donate','donation_received'] },
+    { kind: 'bits', title: 'BITS', keys: ['cheer','bits','bit_donation','new_cheer'] },
+    { kind: 'kick', title: 'KICK GIFT', keys: ['kick','kicks','kick_gift','kicks_gift','gifted_kicks','kick_donation'] },
+    { kind: 'subscription', title: 'NEW SUBSCRIPTION', keys: ['subscription','subscribe','new_subscriber','new_subscription','sub'] },
+    { kind: 'gifted-sub', title: 'GIFTED SUBSCRIPTION', keys: ['gift_sub','gifted_sub','gifted_subscription','gift_subscription','sub_gift','gifted_membership'] },
+    { kind: 'membership', title: 'NEW MEMBERSHIP', keys: ['membership','sponsorship','new_member','new_membership','member'] },
+    { kind: 'super-chat', title: 'SUPER CHAT', keys: ['superchat','super_chat','super_chat_donation'] },
+    { kind: 'stars', title: 'STARS', keys: ['stars','facebook_stars','star_donation'] },
+    { kind: 'raid', title: 'RAID', keys: ['raid','new_raid','raided'] }
+  ];
+  const RULE_BY_KEY = new Map(EVENT_RULES.flatMap(rule => rule.keys.map(key => [key, rule])));
+
+  // Public URL event names. Multiple aliases are accepted for convenience.
+  const EVENT_ALIASES = {
+    tips: ['tip', 'donation', 'new_donation', 'donate', 'donation_received'],
+    bits: ['cheer', 'bits', 'bit_donation', 'new_cheer'],
+    kicks: ['kick', 'kicks', 'kick_gift', 'kicks_gift', 'gifted_kicks', 'kick_donation'],
+    follows: ['new_follower', 'follow', 'follower', 'followed'],
+    subscriptions: ['subscription', 'subscribe', 'new_subscriber', 'new_subscription', 'sub'],
+    giftedsubs: ['gift_sub', 'gifted_sub', 'gifted_subscription', 'gift_subscription', 'sub_gift', 'gifted_membership'],
+    memberships: ['membership', 'sponsorship', 'new_member', 'new_membership', 'member'],
+    superchats: ['superchat', 'super_chat', 'super_chat_donation'],
+    stars: ['stars', 'facebook_stars', 'star_donation'],
+    raids: ['raid', 'new_raid', 'raided']
+  };
+  const PLATFORM_ALIASES = {
+    twitch: ['twitch'],
+    youtube: ['youtube', 'yt'],
+    kick: ['kick'],
+    facebook: ['facebook', 'fb'],
+    tiktok: ['tiktok'],
+    streamlabs: ['streamlabs'],
+    trovo: ['trovo'],
+    rumble: ['rumble']
+  };
+
+  function parseFilter(value, aliases) {
+    if (!clean(value) || normalize(value) === 'all' || normalize(value) === '*') return null;
+    const selected = new Set();
+    clean(value).split(',').map(normalize).filter(Boolean).forEach(token => {
+      if (aliases[token]) selected.add(token);
+      else {
+        for (const [canonical, values] of Object.entries(aliases)) {
+          if (values.includes(token)) selected.add(canonical);
+        }
+      }
+    });
+    return selected;
+  }
+  const allowedEvents = parseFilter(CONFIG.events, EVENT_ALIASES);
+  const allowedPlatforms = parseFilter(CONFIG.platforms, PLATFORM_ALIASES);
+
+  function classify(payload) {
+    const candidates = [
+      payload.event, payload.type, payload.alertType, payload.category,
+      payload.meta && payload.meta.event, payload.meta && payload.meta.type
+    ].map(normalize).filter(Boolean);
+
+    // Explicit event name wins. Other fields are fallback hints for providers
+    // that encode the event family in type/category.
+    for (const key of candidates) if (RULE_BY_KEY.has(key)) return RULE_BY_KEY.get(key);
+
+    const text = candidates.join(' ');
+    if (/\b(bit|bits|cheer)\b/.test(text)) return RULE_BY_KEY.get('bits');
+    if (/\b(kick|kicks)\b/.test(text)) return RULE_BY_KEY.get('kick');
+    if (/\b(tip|donat)/.test(text)) return RULE_BY_KEY.get('tip');
+    if (/\b(follow|follower)\b/.test(text)) return RULE_BY_KEY.get('follow');
+    if (/\b(super.?chat)\b/.test(text)) return RULE_BY_KEY.get('super_chat');
+    if (/\b(star|stars)\b/.test(text)) return RULE_BY_KEY.get('stars');
+    if (/\b(raid)\b/.test(text)) return RULE_BY_KEY.get('raid');
+    if (/\b(gift).*(sub|member)|\b(gifted_sub|gift_subscription)\b/.test(text)) return RULE_BY_KEY.get('gift_sub');
+    if (/\b(sub|subscription)\b/.test(text)) return RULE_BY_KEY.get('subscription');
+    if (/\b(member|membership|sponsorship)\b/.test(text)) return RULE_BY_KEY.get('membership');
+    return null;
+  }
+
+  function eventIsAllowed(rule) {
+    if (!allowedEvents) return true;
+    const canonical = Object.keys(EVENT_ALIASES).find(name =>
+      EVENT_ALIASES[name].some(alias => RULE_BY_KEY.get(alias) === rule)
+    );
+    return !!canonical && allowedEvents.has(canonical);
+  }
+
+  function getPlatform(payload) {
+    const candidates = [
+      payload.platform,
+      payload.meta && payload.meta.platform,
+      payload.provider,
+      payload.source
+    ].map(normalize).filter(Boolean);
+    for (const candidate of candidates) {
+      for (const [canonical, aliases] of Object.entries(PLATFORM_ALIASES)) {
+        if (candidate === canonical || aliases.includes(candidate)) return canonical;
+      }
+    }
+    return '';
+  }
+
+  function getPlatformLabel(payload) {
+    const known = getPlatform(payload);
+    if (known) return known;
+    return clean(
+      payload.platform ||
+      (payload.meta && payload.meta.platform) ||
+      payload.provider ||
+      payload.source
+    );
+  }
+
+  function platformIsAllowed(payload) {
+    if (!allowedPlatforms) return true;
+    const platform = getPlatform(payload);
+    return !!platform && allowedPlatforms.has(platform);
+  }
+
+  function unwrap(raw) {
+    let data = raw;
+    if (data && data.dataReceived) data = data.dataReceived.overlayNinja || data.dataReceived;
+    if (data && data.overlayNinja) data = data.overlayNinja;
+    if (data && data.content && typeof data.content === 'object') data = data.content;
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch (_) { return null; } }
+    return data && typeof data === 'object' ? data : null;
+  }
+
+  // Mensagem complementar deixada pelo usuário (em bits, tips, super chats, etc.)
+  function getUserMessage(payload) {
+    if (CONFIG.hideMessage) return '';
+    return clean(payload.chatmessage || payload.message || payload.text || payload.description);
+  }
+
+  function getUsername(payload) {
+    return clean(payload.chatname || payload.username || payload.name || payload.sender);
+  }
+
+  function getAmount(payload) {
+    return clean(payload.hasDonation || payload.donoValue || payload.amount || payload.value || payload.bits);
+  }
+
+  function getMembershipTier(payload) {
+    return clean(payload.membership || payload.tier || payload.plan);
+  }
+
+  function getMonths(payload) {
+    return clean(payload.months);
+  }
+
+  function renderTemplate(template, payload, rule) {
+    const tokens = {
+      user: getUsername(payload),
+      username: getUsername(payload),
+      platform: getPlatformLabel(payload),
+      message: getUserMessage(payload),
+      amount: getAmount(payload),
+      months: getMonths(payload),
+      tier: getMembershipTier(payload),
+      membership: getMembershipTier(payload),
+      event: rule ? rule.kind : '',
+      title: rule ? rule.title : ''
+    };
+    return String(template).replace(/\$\{\s*([a-zA-Z0-9_]+)\s*\}/g, (_, key) => {
+      const val = tokens[String(key).toLowerCase()];
+      return val != null ? val : '';
+    }).replace(/\s{2,}/g, ' ').trim();
+  }
+
+  // Mensagem base / anúncio principal (recebe animação de escrita quando habilitada)
+  function getAnnouncementText(payload, rule) {
+    if (CONFIG.hideEventType) return '';
+    const username = getUsername(payload);
+    if (CONFIG.showHeader) {
+      return rule.title + (username ? ' · ' + username : '');
+    }
+    const specificTemplate = rule && CONFIG.customMessages[rule.kind];
+    const template = clean(specificTemplate || CONFIG.customMessages.generic || DEFAULT_ANNOUNCEMENTS[rule.kind] || '${user}');
+    return renderTemplate(template, payload, rule);
+  }
+
+  function getMeta(payload, rule) {
+    const values = [];
+    const amount = getAmount(payload);
+    const membership = getMembershipTier(payload);
+    const months = getMonths(payload);
+    if (amount) values.push(amount);
+    if (membership && rule.kind !== 'membership') values.push(membership);
+    if (months) values.push(months + ' MONTHS');
+    return values.join(' · ');
+  }
+
+  // Animação de escrita aplicada exclusivamente na mensagem base do alerta
+  function typewriter(element, text) {
+    element.textContent = '';
+    if (!text) return Promise.resolve();
+    if (CONFIG.noTypewriter || !CONFIG.speed) {
+      element.textContent = text;
+      return Promise.resolve();
+    }
+    return new Promise(resolve => {
+      let index = 0;
+      const tick = () => {
+        element.textContent += text.charAt(index++);
+        if (index < text.length) setTimeout(tick, CONFIG.speed);
+        else resolve();
+      };
+      tick();
+    });
+  }
+
+  function animationClass(name) {
+    const safe = clean(name);
+    return /^[a-zA-Z0-9_-]+$/.test(safe) && safe.toLowerCase() !== 'none' ? 'animate__' + safe : '';
+  }
+
+  function clearPreviousAnimation() {
+    if (animTimer) {
+      clearTimeout(animTimer);
+      animTimer = null;
+    }
+    if (activeAnimDone) {
+      alertEl.removeEventListener('animationend', activeAnimDone);
+      activeAnimDone = null;
+    }
+    if (appliedAnimClasses.length) {
+      alertEl.classList.remove(...appliedAnimClasses);
+      appliedAnimClasses = [];
+    }
+  }
+
+  function animate(name) {
+    clearPreviousAnimation();
+    syncImageConfig();
+
+    const cls = animationClass(name);
+    if (!cls) return Promise.resolve();
+
+    const speedCls = CONFIG.animationSpeed && /^[a-zA-Z0-9_-]+$/.test(clean(CONFIG.animationSpeed))
+      ? 'animate__' + clean(CONFIG.animationSpeed)
+      : '';
+    const classesToAdd = ['animate__animated', cls];
+    if (speedCls) classesToAdd.push(speedCls);
+
+    appliedAnimClasses = classesToAdd;
+    alertEl.classList.add(...classesToAdd);
+
+    return new Promise(resolve => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearPreviousAnimation();
+        resolve();
+      };
+      activeAnimDone = done;
+      alertEl.addEventListener('animationend', done, { once: true });
+      animTimer = setTimeout(done, 2500);
+    });
+  }
+
+  async function display(payload, rule) {
+    syncImageConfig();
+    const announcement = getAnnouncementText(payload, rule);
+    const userMessage = getUserMessage(payload);
+    const meta = getMeta(payload, rule);
+
+    titleEl.textContent = '';
+    messageEl.textContent = userMessage;
+    metaEl.textContent = meta;
+
+    alertEl.hidden = false;
+    await animate(CONFIG.animationIn);
+    await typewriter(titleEl, announcement);
+    await new Promise(resolve => { activeTimer = setTimeout(resolve, CONFIG.duration); });
+    await animate(CONFIG.animationOut);
+    alertEl.hidden = true;
+  }
+
+  async function processQueue() {
+    if (showing || !queue.length) return;
+    showing = true;
+    const item = queue.shift();
+    try { await display(item.payload, item.rule); }
+    catch (error) {
+      console.error('[SSN Alert] Display error:', error);
+      clearPreviousAnimation();
+      alertEl.hidden = true;
+    }
+    showing = false;
+    processQueue();
+  }
+
+  function receive(raw) {
+    const payload = unwrap(raw);
+    if (!payload) return;
+    log('Payload recebido:', payload);
+    const rule = classify(payload);
+    if (!rule) { log('Evento ignorado (tipo não suportado):', payload.event || payload.type || payload); return; }
+    if (!eventIsAllowed(rule)) { log('Evento bloqueado pelo parâmetro events:', rule.kind); return; }
+    if (!platformIsAllowed(payload)) { log('Evento bloqueado pelo parâmetro platforms:', getPlatform(payload) || '(plataforma desconhecida)'); return; }
+    if (payload.textonly === false && !getUsername(payload) && !getUserMessage(payload)) return;
+    queue.push({ payload, rule });
+    processQueue();
+  }
+
+  function onMessage(event) {
+    if (iframe && event.source !== iframe.contentWindow && event.source !== window) return;
+    let data = event.data;
+    if (data && data.get) {
+      try { event.source.postMessage({ callback: { get: data.get, result: true } }, '*'); } catch (_) {}
+      return;
+    }
+    receive(data);
+  }
+
+  function connectIframe() {
+    if (!CONFIG.session) { log('Nenhuma session definida.'); return; }
+    iframe = document.createElement('iframe');
+    iframe.hidden = true;
+    iframe.src = 'https://vdo.socialstream.ninja/?ln&salt=vdo.ninja&notmobile&password=' +
+      encodeURIComponent(CONFIG.password) + CONFIG.lanOnly +
+      '&solo&view=' + encodeURIComponent(CONFIG.session) +
+      '&novideo&noaudio&label=meta&cleanoutput&room=' + encodeURIComponent(CONFIG.session);
+    document.body.appendChild(iframe);
+    window.addEventListener('message', onMessage);
+    log('Conectando via iframe VDO.Ninja.');
+  }
+
+  function connectWebSocket(server, output) {
+    const url = server.startsWith('ws') ? server : 'wss://' + server;
+    try {
+      ws = new WebSocket(url);
+      ws.addEventListener('open', () => {
+        reconnectDelay = 1000;
+        ws.send(JSON.stringify({ join: CONFIG.session, out: output, in: output === 2 ? 1 : 4, password: CONFIG.password }));
+        log('WebSocket conectado:', url);
+      });
+      ws.addEventListener('message', event => {
+        let data = event.data;
+        try { data = JSON.parse(data); } catch (_) {}
+        receive(data);
+      });
+      ws.addEventListener('close', scheduleReconnect);
+      ws.addEventListener('error', () => { try { ws.close(); } catch (_) {} });
+    } catch (error) { log('Falha WebSocket:', error); scheduleReconnect(); }
+  }
+  function scheduleReconnect() {
+    if (reconnectTimer || !CONFIG.session) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+      startConnection();
+    }, reconnectDelay);
+  }
+  function startConnection() {
+    const server = getParam('server') || getParam('server2') || getParam('server3');
+    if (server) connectWebSocket(server, getParam('server3') ? 3 : 2);
+    else connectIframe();
+  }
+
+  function demo() {
+    const samples = [
+      { event:'new_follower', platform:'twitch', type:'twitch', chatname:'Maple', chatmessage:'Maple followed', textonly:true },
+      { event:'cheer', platform:'twitch', type:'twitch', chatname:'River', chatmessage:'Mandou muito bem!', bits:500, textonly:true },
+      { event:'sponsorship', platform:'youtube', type:'youtube', chatname:'Alex', chatmessage:'Happy to be here!', membership:'New member', textonly:true },
+      { event:'new_donation', platform:'youtube', type:'youtube', chatname:'Sam', chatmessage:'Valeu pelo conteúdo!', hasDonation:'R$ 25,00', donoValue:25, textonly:true },
+      { event:'raid', platform:'twitch', type:'twitch', chatname:'RaidParty', chatmessage:'Chegou com uma raid!', textonly:true }
+    ];
+    samples.forEach((sample, index) => setTimeout(() => receive(sample), index * (CONFIG.duration + 1200)));
+  }
+
+  syncImageConfig();
+  if (CONFIG.demo) demo();
+  else startConnection();
+
+  if (CONFIG.testFollow) {
+    setTimeout(() => receive({
+      event: 'new_follower',
+      platform: 'twitch',
+      type: 'twitch',
+      chatname: 'TesteFollow',
+      chatmessage: 'Começou a seguir o canal!',
+      textonly: true
+    }), 300);
+  }
+
+  log('Eventos permitidos:', allowedEvents ? [...allowedEvents] : 'todos os suportados');
+  log('Plataformas permitidas:', allowedPlatforms ? [...allowedPlatforms] : 'todas as reconhecidas');
+  log('Animação de escrita desativada (noTypewriter):', CONFIG.noTypewriter);
+  log('Exibir cabeçalho legado (NEW FOLLOW · User):', CONFIG.showHeader, '| Ocultar anúncio:', CONFIG.hideEventType, '| Ocultar mensagem:', CONFIG.hideMessage);
+  log('Templates de anúncio personalizados:', CONFIG.customMessages);
+})();
+</script>
+</body>
+</html>
