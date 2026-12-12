@@ -144,7 +144,7 @@ body {
   gap: var(--alert-gap);
 }
 
-/* Mensagem base / anúncio principal (recebe animação de escrita quando ativa) */
+/* Mensagem base / anúncio principal (aparece primeiro e recebe animação de escrita quando ativa) */
 .alert-title {
   color: var(--alert-accent);
   font-size: var(--alert-title-size);
@@ -162,7 +162,7 @@ body {
   display: none;
 }
 
-/* Mensagem complementar deixada pelo usuário (sem animação de escrita) */
+/* Mensagem complementar deixada pelo usuário (aparece após a mensagem base, sem animação de escrita) */
 .alert-message {
   color: var(--message-text-color);
   background-color: var(--message-background-color);
@@ -670,16 +670,22 @@ body {
     const userMessage = getUserMessage(payload);
     const meta = getMeta(payload, rule);
 
+    // Garante que a mensagem base apareça primeiro; mensagem do usuário entra em seguida
     titleEl.textContent = '';
-    messageEl.textContent = userMessage;
-    metaEl.textContent = meta;
+    messageEl.textContent = '';
+    metaEl.textContent = '';
 
     alertEl.hidden = false;
     await animate(CONFIG.animationIn);
     await typewriter(titleEl, announcement);
+    messageEl.textContent = userMessage;
+    metaEl.textContent = meta;
     await new Promise(resolve => { activeTimer = setTimeout(resolve, CONFIG.duration); });
     await animate(CONFIG.animationOut);
     alertEl.hidden = true;
+    titleEl.textContent = '';
+    messageEl.textContent = '';
+    metaEl.textContent = '';
   }
 
   async function processQueue() {
